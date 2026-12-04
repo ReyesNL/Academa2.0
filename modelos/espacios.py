@@ -1,26 +1,34 @@
-"""
-Espacios físicos (morado en el diagrama).
-
-    Laboratorio ──▷ Aula   (herencia)
-
-El laboratorio ES un aula con equipamiento especializado: reutiliza todo lo
-del aula con super() y redefine cumple_requisitos() (polimorfismo). Quien
-pregunta "¿esta aula sirve?" no necesita saber si es aula o laboratorio.
-"""
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Iterable
 
-class Aula:
-    """Aula convencional: sirve para sesiones teóricas."""
+from modelos.base import Consultable, Entidad
+from modelos.disponibilidad import Disponibilidad
 
-    def __init__(self, id: str, nombre: str, capacidad: int, facultad_id: str,
-                 caracteristicas: list[str] | None = None):
-        self.id = id
-        self.nombre = nombre
+if TYPE_CHECKING:
+    from modelos.academico import Facultad
+    from modelos.horario import SesionClase
+    from modelos.tiempo import FranjaHoraria
+
+
+class Aula(Entidad, Consultable):
+    def __init__(self, id: str, nombre: str, capacidad: int, facultad: Facultad,
+                 caracteristicas: Iterable[str] = ()):
+        super().__init__(id, nombre)
+        self.facultad = facultad
         self.capacidad = capacidad
-        self.facultad_id = facultad_id
-        self.caracteristicas = list(caracteristicas or [])
-        self._franjas_no_disponibles: set[str] = set()     # DisponibilidadAula
+        self.caracteristicas = list(caracteristicas)
+        self.disponibilidad = Disponibilidad()
+
+    @property
+    def capacidad(self) -> int:
+        return self.__capacidad
+
+    @capacidad.setter
+    def capacidad(self, valor: int) -> None:
+        if not 1 <= int(valor) <= 300:
+            raise ValueError("La capacidad debe estar entre 1 y 300 estudiantes")
+        self.__capacidad = int(valor)
 
     @property
     def tipo(self) -> str:
@@ -30,28 +38,32 @@ class Aula:
     def es_laboratorio(self) -> bool:
         return False
 
-    def registrar_no_disponible(self, franja) -> None:
-        """Bloquea una franja (mantenimiento, evento, préstamo a otra unidad...)."""
-        self._franjas_no_disponibles.add(franja.id)
+    @property
+    def especialidad(self) -> str | None:
+        return None
 
-    def verificar_disponibilidad(self, franja) -> bool:
-        return franja.id not in self._franjas_no_disponibles
+    def registrar_disponibilidad(self, franja: FranjaHoraria, disponible: bool) -> None:
+        self.disponibilidad.registrar(franja, disponible)
 
+    def verificar_disponibilidad(self, franja: FranjaHoraria) -> bool:
+        return self.disponibilidad.esta_disponible(franja)
+
+    # Polimorfismo: el laboratorio redefine este método
     def cumple_requisitos(self, numero_estudiantes: int, especialidad: str | None) -> bool:
-        """Un aula convencional solo recibe sesiones teóricas (sin especialidad)."""
         return especialidad is None and numero_estudiantes <= self.capacidad
 
-    def __str__(self) -> str:
-        return self.nombre
+    def participa_en(self, sesion: SesionClase) -> bool:
+        return sesion.aula == self
+
+    def describir(self) -> str:
+        return f"{self.tipo} · capacidad {self.capacidad} · {', '.join(self.caracteristicas) or 'sin extras'}"
 
 
 class Laboratorio(Aula):
-    """Espacio para sesiones prácticas de una especialidad (Cómputo, Anatomía, Química...)."""
-
-    def __init__(self, id: str, nombre: str, capacidad: int, facultad_id: str,
-                 especialidad: str, equipamiento: list[str]):
-        super().__init__(id, nombre, capacidad, facultad_id)
-        self.especialidad = especialidad
+    def __init__(self, id: str, nombre: str, capacidad: int, facultad: Facultad,
+                 especialidad: str, equipamiento: Iterable[str] = ()):
+        super().__init__(id, nombre, capacidad, facultad)
+        self.__especialidad = self._validar_texto(especialidad, "especialidad")
         self.equipamiento = list(equipamiento)
 
     @property
@@ -62,9 +74,15 @@ class Laboratorio(Aula):
     def es_laboratorio(self) -> bool:
         return True
 
+    @property
+    def especialidad(self) -> str:
+        return self.__especialidad
+
     def verificar_equipamiento_requerido(self, especialidad: str | None) -> bool:
         return especialidad == self.especialidad
 
     def cumple_requisitos(self, numero_estudiantes: int, especialidad: str | None) -> bool:
-        return (self.verificar_equipamiento_requerido(especialidad)
-                and numero_estudiantes <= self.capacidad)
+        return self.verificar_equipamiento_requerido(especialidad) and numero_estudiantes <= self.capacidad
+
+    def describir(self) -> str:
+        return f"{self.tipo} · capacidad {self.capacidad} · {', '.join(self.equipamiento) or 'sin equipamiento'}"

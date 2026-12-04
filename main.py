@@ -1,59 +1,102 @@
-"""
-ACADEMA · Sistema Automatizado para la Planificación y Optimización de Horarios Académicos
-Primer avance · Programación Orientada a Objetos · ULEAM
-
-Este archivo es la "raíz de composición": aquí, y solo aquí, se crean los
-objetos concretos y se inyectan unos en otros. El resto del código recibe
-sus dependencias ya construidas (inyección de dependencias por constructor).
-
-Ejecutar:   python main.py
-"""
 from __future__ import annotations
 
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from datos.semilla import crear_catalogo_demo, crear_usuarios_demo
-from reglas.restricciones import (RestriccionCompatibilidadGrupos, RestriccionDisponibilidad,
-                                  RestriccionDistribucionSemanal, RestriccionEspacio)
-from repositorios.catalogo import CatalogoAcademico
-from repositorios.horarios import RepositorioHorarios, RepositorioHorariosJSON
+from datos.semilla import crear_catalogo_demo, crear_restricciones_por_defecto, crear_usuarios_demo
+from modelos.catalogo import CatalogoAcademico
+from reglas.estrategias import DistribucionEquilibrada
+from reglas.restricciones import ConjuntoRestricciones, RestriccionFranjaBloqueada
+from repositorios.interfaces import (RepositorioCatalogo, RepositorioEventos, RepositorioHorarios,
+                                     RepositorioNotificaciones, RepositorioRestricciones, RepositorioUsuarios)
+from repositorios.memoria import (RepositorioCatalogoMemoria, RepositorioEventosMemoria, RepositorioHorariosMemoria,
+                                  RepositorioNotificacionesMemoria, RepositorioRestriccionesMemoria,
+                                  RepositorioUsuariosMemoria)
+from repositorios.sqlite import (BaseDatosSQLite, RepositorioCatalogoSQLite, RepositorioEventosSQLite,
+                                 RepositorioHorariosSQLite, RepositorioNotificacionesSQLite,
+                                 RepositorioRestriccionesSQLite, RepositorioUsuariosSQLite)
 from servicios.autenticacion import ServicioAutenticacion
+from servicios.catalogo import ServicioCatalogo
+from servicios.exportacion import ExportadorCSV, ExportadorHTML, ServicioExportacion
+from servicios.fachada import FachadaAcadema, ServiciosGestion
 from servicios.generador import GeneradorHorarios
-from servicios.gestor_horarios import GestorHorarios
+from servicios.gestor_horarios import GestorHorarios, ProxyGestorHorarios
+from servicios.observadores import Bitacora, CentroNotificaciones
+from servicios.restricciones import ServicioRestricciones
+from servicios.usuarios import (CreadorAdministrador, CreadorConsulta, CreadorDirector, CreadorDocente,
+                                RegistroCreadores, ServicioUsuarios)
 from servicios.validador import ValidadorHorarios
 
-RUTA_HORARIOS = Path(__file__).resolve().parent / "datos" / "horarios.json"
+RUTA_BD = Path(__file__).resolve().parent / "datos" / "academa.db"
 
 
-def crear_restricciones():
-    """Reglas activas. Para agregar una nueva basta con crear otra hija de Restriccion y sumarla aquí."""
-    return [
-        RestriccionDisponibilidad(1),
-        RestriccionEspacio(2),
-        RestriccionCompatibilidadGrupos(3),
-        RestriccionDistribucionSemanal(4),      # deseable (prioridad 2)
-    ]
+@dataclass
+class Repositorios:
+    catalogo: RepositorioCatalogo
+    restricciones: RepositorioRestricciones
+    eventos: RepositorioEventos
+    notificaciones: RepositorioNotificaciones
+    crear_usuarios: Callable[[RegistroCreadores], RepositorioUsuarios]
+    crear_horarios: Callable[[CatalogoAcademico], RepositorioHorarios]
 
 
-def construir_servicios(crear_repositorio: Callable[[CatalogoAcademico], RepositorioHorarios] | None = None):
-    catalogo = crear_catalogo_demo()
-    restricciones = crear_restricciones()
-    if crear_repositorio is None:
-        repositorio = RepositorioHorariosJSON(RUTA_HORARIOS, catalogo)
-    else:
-        repositorio = crear_repositorio(catalogo)
-    gestor = GestorHorarios(catalogo,
-                            GeneradorHorarios(catalogo, restricciones),
-                            ValidadorHorarios(restricciones),
-                            repositorio)
-    autenticacion = ServicioAutenticacion(crear_usuarios_demo(catalogo))
-    return autenticacion, gestor
+def repositorios_sqlite(ruta: str | Path = RUTA_BD) -> Repositorios:
+    bd = BaseDatosSQLite(ruta)
+    return Repositorios(RepositorioCatalogoSQLite(bd), RepositorioRestriccionesSQLite(bd), RepositorioEventosSQLite(bd),
+                        RepositorioNotificacionesSQLite(bd),
+                        lambda creadores: RepositorioUsuariosSQLite(bd, creadores.reconstruir),
+                        lambda catalogo: RepositorioHorariosSQLite(bd, catalogo))
+
+
+def repositorios_memoria() -> Repositorios:
+    return Repositorios(RepositorioCatalogoMemoria(), RepositorioRestriccionesMemoria(), RepositorioEventosMemoria(),
+                        RepositorioNotificacionesMemoria(), lambda _creadores: RepositorioUsuariosMemoria(),
+                        lambda _catalogo: RepositorioHorariosMemoria())
+
+
+# Raíz de composición: aquí se crean los objetos concretos y se inyectan unos en otros
+def construir_aplicacion(repos: Repositorios) -> FachadaAcadema:
+    catalogo = repos.catalogo.cargar()
+    if catalogo is None:
+        catalogo = crear_catalogo_demo()
+        repos.catalogo.guardar(catalogo)
+
+    creadores = RegistroCreadores([CreadorAdministrador(), CreadorDirector(catalogo), CreadorDocente(catalogo),
+                                   CreadorConsulta()])
+    usuarios = repos.crear_usuarios(creadores)
+    servicio_usuarios = ServicioUsuarios(usuarios, creadores)
+    if not usuarios.listar():
+        crear_usuarios_demo(servicio_usuarios)
+
+    restricciones = repos.restricciones.cargar(catalogo)
+    if not restricciones:
+        restricciones = crear_restricciones_por_defecto(catalogo)
+        repos.restricciones.guardar(restricciones)
+    academicas = ConjuntoRestricciones("Reglas académicas",
+                                       [r for r in restricciones if not isinstance(r, RestriccionFranjaBloqueada)])
+    especificas = ConjuntoRestricciones("Restricciones de carrera",
+                                        [r for r in restricciones if isinstance(r, RestriccionFranjaBloqueada)])
+    reglas = ConjuntoRestricciones("Reglas institucionales", [academicas, especificas])
+
+    horarios = repos.crear_horarios(catalogo)
+    validador = ValidadorHorarios(reglas)
+    gestor = GestorHorarios(catalogo, GeneradorHorarios(catalogo, reglas, DistribucionEquilibrada()), validador,
+                            horarios)
+    bitacora = Bitacora(repos.eventos)
+    notificaciones = CentroNotificaciones(usuarios, repos.notificaciones)
+    gestor.suscribir(bitacora)
+    gestor.suscribir(notificaciones)
+
+    gestion = ServiciosGestion(ServicioCatalogo(catalogo, repos.catalogo, horarios, usuarios), servicio_usuarios,
+                               ServicioRestricciones(reglas, repos.restricciones, especificas))
+    return FachadaAcadema(catalogo, ServicioAutenticacion(usuarios), ProxyGestorHorarios(gestor),
+                          ServicioExportacion([ExportadorCSV(), ExportadorHTML()]), bitacora, notificaciones,
+                          gestion, lambda: len(validador.reglas_activas))
 
 
 def _activar_alta_resolucion() -> None:
-    """En Windows evita que la ventana se vea borrosa en pantallas con escala mayor a 100 %."""
     if sys.platform == "win32":
         try:
             import ctypes
@@ -63,10 +106,11 @@ def _activar_alta_resolucion() -> None:
 
 
 def main() -> None:
-    from interfaz.app import AplicacionAcadema      # tkinter solo se carga al abrir la ventana
+    from presentadores.fabrica import FabricaPresentadores
+    from vistas.app import VentanaPrincipal
     _activar_alta_resolucion()
-    autenticacion, gestor = construir_servicios()
-    AplicacionAcadema(autenticacion, gestor).mainloop()
+    fachada = construir_aplicacion(repositorios_sqlite())
+    VentanaPrincipal(FabricaPresentadores(fachada)).mainloop()
 
 
 if __name__ == "__main__":

@@ -8,12 +8,18 @@ Todos los códigos de esta guía son **los mismos de la diapositiva del grupo**
 - **Contraejemplo**: el código "Sin el principio" de la diapositiva y su explicación.
 - **Qué decir**: lo que puedes decir en la exposición.
 
+> **Actualizado para el proyecto final.** Los contraejemplos son los mismos de la diapositiva. Los
+> ejemplos ✓ se actualizaron al código final: el repositorio JSON del avance se reemplazó por
+> **SQLite** (`RepositorioHorariosSQLite`), `Restriccion` ahora tiene **siete hijas** y un grupo
+> (`ConjuntoRestricciones`), y las interfaces de repositorio están en `repositorios/interfaces.py`.
+> Si la diapositiva todavía dice `RepositorioHorariosJSON`, el nombre actual es `RepositorioHorariosSQLite`.
+
 | Letra | Principio | Idea en una línea |
 |---|---|---|
 | **S** | Responsabilidad Única | Un servicio = una tarea |
 | **O** | Abierto / Cerrado | Regla nueva = nueva hija de `Restriccion` |
-| **L** | Sustitución de Liskov | El repositorio JSON sustituye al de memoria |
-| **I** | Segregación de Interfaces | `RepositorioHorarios`: solo 3 métodos |
+| **L** | Sustitución de Liskov | El repositorio SQLite sustituye al de memoria |
+| **I** | Segregación de Interfaces | `RepositorioHorarios`: solo 3 métodos; borrar va en `PapeleraHorarios` |
 | **D** | Inversión de Dependencias | Todo se inyecta desde `main.py` |
 
 ---
@@ -65,7 +71,8 @@ class RepositorioHorarios:
 - `RepositorioHorarios.guardar()` guarda los horarios.
 
 Si cambia el login, solo se toca `ServicioAutenticacion`; si cambia la forma de guardar, solo el
-repositorio. Cada clase tiene una sola razón para cambiar.
+repositorio. Cada clase tiene una sola razón para cambiar. Lo mismo pasa en la interfaz: la vista
+Tkinter solo dibuja y el presentador decide qué mostrar (patrón MVP).
 
 ### 🗣️ Qué decir
 
@@ -102,9 +109,10 @@ las reglas anteriores. Mientras más reglas haya, más largo y frágil se vuelve
 class Restriccion(ABC):
   @abstractmethod
   def validar(self, sesion, sesiones)
-# 4 hijas: Disponibilidad, Espacio,
-# CompatibilidadGrupos,
-# DistribucionSemanal
+# 7 hijas: Disponibilidad, Espacio,
+# CompatibilidadGrupos, DocenteHabilitado,
+# ActividadesDocente, DistribucionSemanal,
+# FranjaBloqueada
 # el generador solo llama validar()
 ```
 
@@ -118,26 +126,31 @@ class Restriccion(ABC):
   - `RestriccionDisponibilidad`: el docente y el aula están libres.
   - `RestriccionEspacio`: el aula tiene capacidad y es del tipo correcto (aula o laboratorio).
   - `RestriccionCompatibilidadGrupos`: no hay cruces de horario.
-  - `RestriccionDistribucionSemanal`: una materia no se repite el mismo día.
-- El generador y el validador **solo llaman `validar()`**, sin preguntar qué regla es.
+  - `RestriccionDocenteHabilitado`: el docente puede dictar esa materia.
+  - `RestriccionActividadesDocente`: la clase no choca con tutorías ni actividades del docente.
+  - `RestriccionDistribucionSemanal`: una materia no se repite el mismo día (deseable).
+  - `RestriccionFranjaBloqueada`: la carrera no programa clases en ciertas franjas.
+- El generador y el validador **solo llaman `validar()`**, sin preguntar qué regla es. Incluso un
+  `ConjuntoRestricciones` (patrón Composite) se usa igual que una sola regla.
 
-Para agregar una regla nueva (por ejemplo, tutorías) se crea **otra clase hija**; el generador y el
-validador no se modifican. El sistema queda abierto a extenderse y cerrado a modificarse.
+Así se agregaron las reglas de tutorías y de franjas bloqueadas en el proyecto final: se crearon **otras
+clases hijas** y el generador y el validador no se modificaron. Lo mismo pasa con las estrategias de
+distribución (`EstrategiaDistribucion`) y los formatos de exportación (`Exportador`).
 
 ### 🗣️ Qué decir
 
 *"El principio Abierto/Cerrado dice que el código debe poder extenderse sin modificar lo que ya
 funciona. En el contraejemplo, las reglas están en un if/elif y cada regla nueva obliga a editar ese
 código. En Academa todas las reglas heredan de la clase abstracta Restriccion, que obliga a
-implementar validar(). Tenemos cuatro hijas y el generador solo llama validar(). Para agregar una
-regla nueva creamos otra clase hija y no tocamos el generador."*
+implementar validar(). Tenemos siete hijas y el generador solo llama validar(). Para agregar las
+reglas de tutorías y de franjas bloqueadas creamos otras clases hijas y no tocamos el generador."*
 
 ---
 
 ## L · Sustitución de Liskov
 
 > **Una clase hija debe poder usarse en lugar de su clase padre sin romper nada.** Aquí: el repositorio
-> JSON puede usarse donde se espera el de memoria.
+> SQLite puede usarse donde se espera el de memoria.
 
 ### ✗ Contraejemplo (sin el principio)
 
@@ -160,36 +173,40 @@ padre, porque rompe lo que el padre prometía: *lo que se guarda, se puede obten
 ### ✓ Ejemplo (código real de Academa)
 
 ```python
-class RepositorioHorariosMemoria:
+class RepositorioHorariosMemoria(RepositorioHorarios, PapeleraHorarios):
   def guardar(self, horario): ...
-class RepositorioHorariosJSON(
+class RepositorioHorariosSQLite(
     RepositorioHorariosMemoria):
   def guardar(self, horario):
     super().guardar(horario)
-    self._escribir()
+    with self.bd as cursor:
+      ...   # escribe el horario y sus sesiones
 ```
 
-📁 `repositorios/horarios.py`
+📁 `repositorios/memoria.py` · `repositorios/sqlite.py`
 
 **Explicación:**
 
 - `RepositorioHorariosMemoria` guarda los horarios en memoria mientras el programa está abierto.
-- `RepositorioHorariosJSON` **hereda** de él. En `guardar()` primero llama a
-  `super().guardar(horario)`, que hace exactamente lo que hacía el padre, y después `self._escribir()`
-  guarda además en el archivo JSON para que no se pierda al cerrar el programa.
+- `RepositorioHorariosSQLite` **hereda** de él. En `guardar()` primero llama a
+  `super().guardar(horario)`, que hace exactamente lo que hacía el padre, y después escribe en la base
+  de datos SQLite dentro de una transacción para que no se pierda al cerrar el programa.
+- Lo mismo hacen los otros cinco repositorios SQLite (catálogo, usuarios, restricciones, bitácora y
+  notificaciones).
 
 El hijo **respeta** lo que hacía el padre y solo **agrega** algo. Por eso puede usarse en su lugar sin
-problema: la aplicación usa el repositorio JSON y las pruebas usan el de memoria, y el resto del
-sistema funciona igual con los dos.
+problema: la aplicación usa SQLite y las pruebas usan memoria, y el resto del sistema funciona igual con
+los dos. La vista falsa de las pruebas también cumple Liskov: reemplaza a la vista Tkinter sin que el
+presentador lo note.
 
 ### 🗣️ Qué decir
 
 *"El principio de Liskov dice que una clase hija debe poder reemplazar a su padre sin romper el
 programa. En el contraejemplo, el RepoJSON redefine guardar() pero no llama a super(), así que el
 horario nunca se guarda en el repositorio y obtener() no encuentra nada. En Academa,
-RepositorioHorariosJSON hereda de RepositorioHorariosMemoria y en guardar() primero llama a
-super().guardar() y después escribe el archivo. Respeta al padre y solo agrega algo, por eso el JSON
-puede usarse donde se espera el de memoria."*
+RepositorioHorariosSQLite hereda de RepositorioHorariosMemoria y en guardar() primero llama a
+super().guardar() y después escribe en la base de datos. Respeta al padre y solo agrega algo, por eso
+el de SQLite puede usarse donde se espera el de memoria."*
 
 ---
 
@@ -226,7 +243,7 @@ class RepositorioHorarios(ABC):
   def listar(self)
 ```
 
-📁 `repositorios/horarios.py`
+📁 `repositorios/interfaces.py`
 
 **Explicación:** `RepositorioHorarios` es una **interfaz** (clase abstracta con solo métodos
 abstractos). Tiene **solo 3 métodos**, que son los que cualquier repositorio de horarios necesita:
@@ -235,8 +252,12 @@ abstractos). Tiene **solo 3 métodos**, que son los que cualquier repositorio de
 - `obtener(carrera_id)`: busca el horario de una carrera.
 - `listar()`: devuelve todos los horarios.
 
-Los repositorios de memoria y JSON implementan los tres y los usan de verdad; ninguno está obligado a
-escribir métodos que no le sirven. Enviar correos o exportar PDF serían otras interfaces aparte.
+Los repositorios de memoria y SQLite implementan los tres y los usan de verdad; ninguno está obligado a
+escribir métodos que no le sirven. Borrar un horario está en otra interfaz, `PapeleraHorarios`, porque
+solo el gestor lo necesita al descartar. Exportar es otra interfaz aparte (`Exportador`), y cada
+tipo de dato tiene su repositorio pequeño: catálogo, usuarios, restricciones, bitácora y
+notificaciones. Lo mismo pasa con las vistas: `VistaLogin`, `VistaPanel`, `VistaCrud` y
+`VistaDisponibilidad` son contratos separados.
 
 ### 🗣️ Qué decir
 
@@ -286,9 +307,13 @@ gestor = GestorHorarios(
 - En `main.py` se crean los objetos y se le **pasan** al `GestorHorarios` por el constructor: el
   catálogo, el generador (con sus restricciones), el validador y el repositorio. A esto se le llama
   **inyección de dependencias**.
-- El gestor no sabe si el repositorio es JSON o de memoria; solo lo usa.
-- Por eso la aplicación le pasa el repositorio JSON y **las pruebas le pasan uno en memoria**, sin
-  cambiar ni una línea del gestor. Si mañana se usa una base de datos, solo cambia `main.py`.
+- El gestor no sabe si el repositorio es SQLite o de memoria; solo lo usa.
+- Por eso la aplicación le pasa el repositorio SQLite y **las pruebas le pasan uno en memoria**, sin
+  cambiar ni una línea del gestor. Así se pasó de JSON a SQLite: solo cambió `main.py`. Si mañana se
+  usa PostgreSQL, se crea otro repositorio y se cambia `main.py`.
+- Se usan los tres tipos de inyección: por **constructor** (el gestor), por **propiedad**
+  (`generador.estrategia = ...`) y por **método** (`generar_propuesta(..., estrategia)`).
+- Los presentadores dependen de los contratos de vista (`VistaPanel`), no de Tkinter.
 
 ### 🗣️ Qué decir
 
@@ -305,9 +330,9 @@ memoria sin modificar el gestor."*
 | Principio | Contraejemplo (✗) | Ejemplo en Academa (✓) |
 |---|---|---|
 | **S** Responsabilidad Única | Una clase con `generar`, `validar`, `iniciar_sesion`, `guardar_en_json` y `dibujar_tabla` | `GeneradorHorarios`, `ValidadorHorarios`, `ServicioAutenticacion` y `RepositorioHorarios`: una tarea cada uno |
-| **O** Abierto / Cerrado | `if regla == "espacio": ... elif ...` | `Restriccion` abstracta con 4 hijas; el generador solo llama `validar()` |
-| **L** Sustitución de Liskov | `RepoJSON` sin `super()`: `obtener()` no encuentra nada | `RepositorioHorariosJSON` llama `super().guardar()` y luego `_escribir()` |
-| **I** Segregación de Interfaces | `Repositorio` con `guardar_usuario`, `enviar_correo`, `exportar_pdf`... | `RepositorioHorarios` con solo `guardar`, `obtener` y `listar` |
+| **O** Abierto / Cerrado | `if regla == "espacio": ... elif ...` | `Restriccion` abstracta con 7 hijas; el generador solo llama `validar()` |
+| **L** Sustitución de Liskov | `RepoJSON` sin `super()`: `obtener()` no encuentra nada | `RepositorioHorariosSQLite` llama `super().guardar()` y luego escribe en SQLite |
+| **I** Segregación de Interfaces | `Repositorio` con `guardar_usuario`, `enviar_correo`, `exportar_pdf`... | `RepositorioHorarios` con solo `guardar`, `obtener` y `listar`; `PapeleraHorarios` aparte |
 | **D** Inversión de Dependencias | `GestorHorarios` crea `RepoJSON()` y `Generador()` en su `__init__` | `main.py` le pasa todo al `GestorHorarios` por el constructor |
 
 **Truco para memorizar el orden:** **S**olo **O**rganiza **L**as **I**deas **D**ivididas.

@@ -1,17 +1,22 @@
-# ACADEMA · Primer avance
+# ACADEMA · Proyecto final
 
 **Sistema Automatizado para la Planificación y Optimización de Horarios Académicos**
 Programación Orientada a Objetos · ULEAM · Periodo 2026-2
 
-Avance preliminar: genera automáticamente los horarios de 3 facultades, valida que no
-tengan conflictos y permite que el director de carrera de cada facultad los apruebe o
-rechace entrando al sistema con usuario y contraseña.
+Academa registra la información académica de tres facultades (materias, docentes, paralelos, aulas,
+laboratorios, jornadas, disponibilidad, tutorías y restricciones), genera automáticamente horarios sin
+conflictos, permite que el administrador los ajuste a mano y envía cada propuesta al director de carrera
+de la facultad para que la apruebe o la rechace. Los horarios aprobados se consultan por docente,
+paralelo, materia, espacio o carrera y se exportan para uso institucional.
+
+Arquitectura **MVP** (Modelo · Vista · Presentador) con Tkinter, base de datos **SQLite** y 13 patrones de
+diseño. El detalle técnico está en [INFORME.md](INFORME.md).
 
 ---
 
 ## Cómo ejecutarlo
 
-Requisitos: **Python 3.10 o superior**. No usa librerías externas (Tkinter viene con Python).
+Requisitos: **Python 3.10 o superior**. No usa librerías externas (Tkinter y SQLite vienen con Python).
 
 ```bash
 python main.py
@@ -19,139 +24,108 @@ python main.py
 
 Si `python` no se reconoce en Windows, con uv también funciona: `uv run main.py`.
 
-Pruebas automáticas (22 pruebas):
+La primera vez se crea la base de datos `datos/academa.db` con los datos de ejemplo. Para empezar de cero,
+cierre el programa y borre ese archivo.
+
+Pruebas automáticas (67 pruebas, usan repositorios en memoria y no tocan la base de datos):
 
 ```bash
 python -m unittest discover -s pruebas -t .
 ```
 
-Los horarios se guardan en `datos/horarios.json`. Para empezar de cero, borre ese archivo.
-
 ## Usuarios de prueba
 
-| Usuario        | Contraseña       | Rol                 | Qué puede hacer                                     |
-|----------------|------------------|---------------------|-----------------------------------------------------|
-| `admin`        | `admin123`       | Administrador       | Generar y regenerar los horarios de todas las facultades |
-| `director.fci` | `informatica123` | Director de carrera | Aprobar o rechazar el horario de Ciencias Informáticas |
-| `director.fcm` | `medicina123`    | Director de carrera | Aprobar o rechazar el horario de Ciencias Médicas |
-| `director.fcq` | `quimica123`     | Director de carrera | Aprobar o rechazar el horario de Ciencias Químicas |
-| `consulta`     | `consulta123`    | Consulta            | Ver solo los horarios ya aprobados                  |
+| Usuario | Contraseña | Rol | Qué puede hacer |
+|---|---|---|---|
+| `admin` | `admin123` | Administrador | Gestionar toda la información académica y los usuarios, generar y regenerar horarios, modificarlos a mano, deshacer cambios, enviarlos a aprobación, crear nuevas versiones y descartarlos |
+| `director.fci` | `informatica123` | Director de carrera (FCI) | Revisar los horarios de su facultad, modificarlos mientras están pendientes, aprobarlos o rechazarlos confirmando con su contraseña |
+| `director.fcm` | `medicina123` | Director de carrera (FCM) | Lo mismo para Ciencias Médicas |
+| `director.fcq` | `quimica123` | Director de carrera (FCQ) | Lo mismo para Ciencias Químicas |
+| `docente.perez` | `docente123` | Docente (FCI) | Ver los horarios aprobados de su facultad; se abre directamente su propio horario |
+| `docente.loor` | `docente123` | Docente (FCM) | Igual, con su horario de Medicina |
+| `docente.delgado` | `docente123` | Docente (FCQ) | Igual, con su horario de Química |
+| `consulta` | `consulta123` | Estudiante | Ver y exportar solo horarios aprobados |
 
-Las contraseñas se guardan como hash (PBKDF2-SHA256 con sal), nunca en texto plano. Al aprobar
-o rechazar, el sistema vuelve a pedir la contraseña a modo de firma.
+Las contraseñas se guardan como hash PBKDF2-SHA256 con sal, nunca en texto plano. Cada usuario puede cambiar
+la suya con el botón **Contraseña**; el administrador puede restablecerlas desde **Gestión académica → Usuarios**.
 
 ## Guion de demostración
 
-1. Entrar como `admin` → **Generar todos los horarios**. En menos de un segundo aparecen los
-   3 horarios, ordenados de lunes a viernes, con la etiqueta *Pendiente de aprobación* y
-   *✓ Sin conflictos*.
-2. Cambiar la vista con **Ver horario de:** Paralelo A, Paralelo B, ambos paralelos, cada
-   docente (sus franjas no disponibles salen en gris), cada aula o cada materia.
-3. Cerrar sesión → entrar como `director.fci` → solo ve su facultad → **Aprobar horario**
-   (observación opcional + contraseña). El horario queda *Aprobado* y bloqueado.
-4. Entrar como `director.fcm` → **Rechazar** con un motivo. Luego entrar como `admin`: verá el
-   motivo y podrá usar **Regenerar propuesta**, que vuelve a dejar el horario pendiente.
-5. Entrar como `consulta` → solo puede ver el horario aprobado; los demás muestran un aviso.
+1. Ingrese como `admin`. Abra **Gestión académica** y recorra las pestañas: materias, docentes, disponibilidad
+   (clic en una franja para bloquearla), actividades y tutorías, espacios, jornadas, restricciones y usuarios.
+2. Cierre la gestión, elija **Ingeniería en Software** y presione **Generar horario**. Elija una estrategia
+   (Equilibrada, Compacta o Prioriza mañanas).
+3. Cambie **Ver horario de:** para consultar por paralelo, docente, espacio o materia. Las franjas grises
+   son tutorías, actividades o horas en que el recurso no está disponible.
+4. Haga **doble clic** en una clase para moverla. El diálogo verifica el cambio con todas las reglas antes de
+   guardarlo. Si crea un conflicto, el indicador cambia a rojo y **Ver detalle** lo explica; **Deshacer cambio**
+   lo revierte.
+5. Presione **Enviar a aprobación**. Cierre sesión.
+6. Ingrese como `director.fci`: verá **Notificaciones (1)** y solo la carrera de su facultad. Puede rechazar
+   (con motivo obligatorio) o aprobar; en ambos casos confirma con su contraseña.
+7. Ingrese como `docente.perez` o `consulta`: verá el horario aprobado y podrá **Exportar** a CSV (Excel) o
+   HTML imprimible. Las carreras sin aprobar no muestran su horario.
+8. Como `admin`, en un horario aprobado use **Crear nueva versión** para ajustarlo y volver a enviarlo, y
+   **Historial** para ver la bitácora de la carrera.
 
-## Datos del avance
+## Funcionalidades del documento ACADEMA2 y dónde están
 
-Como todavía no se conocen las materias reales, todo se define en un solo archivo,
-[`datos/semilla.py`](datos/semilla.py). Para cargar datos reales basta con cambiar ese archivo.
+| # | Requisito | En el sistema |
+|---|---|---|
+| 1 | Registro y administración de materias | Gestión académica → Materias (nivel, sesiones, tipo, laboratorio) |
+| 2 | Registro y administración de docentes | Gestión académica → Docentes (cédula, correo, carga máxima, funciones, materias que dicta) |
+| 3 | Registro de cursos y paralelos | Gestión → Carreras y Paralelos (A y B por nivel) |
+| 4 | Registro y clasificación de aulas | Gestión → Espacios (aula o laboratorio, capacidad) |
+| 5 | Registro de laboratorios | Gestión → Espacios, tipo Laboratorio con la especialidad de su facultad |
+| 6 | Configuración de jornadas y franjas | Gestión → Jornadas (inicio, fin y duración de franja) |
+| 7 | Disponibilidad de docentes | Gestión → Disponibilidad |
+| 8 | Disponibilidad de aulas | Gestión → Disponibilidad |
+| 9 | Tutorías y otras actividades | Gestión → Actividades (tutoría, investigación, vinculación, gestión) |
+| 10 | Configuración de restricciones | Gestión → Restricciones (activar, prioridad, bloqueos de franjas por carrera) |
+| 11 | Generación automática | Botones **Generar horario** y **Generar todos los horarios** |
+| 12 | Detección de conflictos | Indicador de validación y **Ver detalle** |
+| 13 | Validación | No se puede enviar ni aprobar con conflictos obligatorios |
+| 14 | Revisión y modificación manual | Doble clic en una clase, con evaluación previa y deshacer |
+| 15 | Regeneración tras cambios | **Regenerar** y **Crear nueva versión** |
+| 16 | Consulta por docente, paralelo, materia, aula o carrera | Selector **Ver horario de:** y árbol de carreras |
+| 17 | Visualización organizada | Tabla semanal con colores por materia, recesos y leyenda |
+| 18 | Preparación para uso institucional | **Exportar** a CSV y HTML (solo horarios aprobados) |
 
-| Facultad                          | Carrera                | Laboratorios                                |
-|-----------------------------------|------------------------|---------------------------------------------|
-| Facultad de Ciencias Informáticas | Ingeniería en Software | Lab. Cómputo 1, Lab. Cómputo 2              |
-| Facultad de Ciencias Médicas      | Medicina               | Lab. Anatomía, Lab. Simulación Clínica      |
-| Facultad de Ciencias Químicas     | Química                | Lab. Química General, Lab. Química Orgánica |
+Conflictos que se detectan: docente en dos actividades a la vez, aula con dos grupos en el mismo período,
+paralelo con dos materias simultáneas, tutoría que coincide con una clase, docente fuera de su
+disponibilidad, espacio que no cumple capacidad o tipo, carga horaria excedida, franjas bloqueadas por la
+carrera y plan de estudios incompleto.
 
-- **Materias genéricas:** Materia 1 a Materia 5 en cada carrera (nivel 1). Hay teóricas (aula),
-  una práctica (todas sus sesiones en laboratorio) y una teórico-práctica (2 sesiones en aula
-  y 1 en laboratorio).
-- **Solo 2 paralelos: A y B.** Están limitados en `Carrera.PARALELOS_PERMITIDOS`; si se intenta
-  crear un paralelo "C", el sistema da un error.
-- **Jornadas:** matutina (07:00-13:00) y vespertina (14:00-18:00), en bloques de 2 horas.
-- **Restricciones de ejemplo:** docentes que no trabajan ciertos días o solo en la mañana o la
-  tarde, carga horaria máxima, un aula en mantenimiento y una sala demasiado pequeña para un paralelo.
+## Datos de ejemplo
 
-## Cómo se genera el horario
-
-[`servicios/generador.py`](servicios/generador.py) usa búsqueda con retroceso (*backtracking*):
-
-1. Calcula cada sesión que hay que ubicar: paralelo × materia × sesiones semanales.
-2. Ubica primero las más difíciles (laboratorios y materias con pocos docentes habilitados).
-3. Para cada sesión prueba combinaciones de franja, docente y aula, en orden de preferencia:
-   primero las que cumplen las reglas deseables, después los días con menos clases y al final
-   las horas más tempranas. Así el horario sale compacto y repartido en la semana.
-4. Solo acepta una combinación que cumpla **todas** las restricciones obligatorias. Si una
-   sesión no tiene opción, deshace la anterior y prueba otra.
-
-| Restricción                       | Tipo        | Qué controla                                        |
-|-----------------------------------|-------------|-----------------------------------------------------|
-| `RestriccionDisponibilidad`       | Obligatoria | Docente y aula disponibles; carga máxima del docente |
-| `RestriccionEspacio`              | Obligatoria | Capacidad; teoría en aula y práctica en el laboratorio de su especialidad |
-| `RestriccionCompatibilidadGrupos` | Obligatoria | Sin cruces de paralelo, docente o aula              |
-| `RestriccionDistribucionSemanal`  | Deseable    | Una materia no se repite el mismo día               |
+- **3 facultades:** Ciencias Informáticas (Ingeniería en Software), Ciencias Médicas (Medicina) y Ciencias
+  Químicas (Química). Cada carrera tiene Materia 1 a Materia 5 y los paralelos A y B del nivel 1.
+- **Jornadas:** matutina 07:00–13:00 y vespertina 14:00–18:00, con franjas de 2 horas.
+- **Espacios:** cada facultad tiene sus aulas y su juego de laboratorios (Cómputo; Anatomía y Simulación
+  clínica; Química).
+- **Docentes:** 4 por facultad, con disponibilidades distintas, tutorías y actividades institucionales.
+- **Restricción de carrera:** Medicina no programa clases el viernes por la tarde (prácticas hospitalarias).
 
 ## Estructura
 
 ```
 Academa/
-├── main.py                  Raíz de composición: crea los objetos y los inyecta
-├── modelos/                 Clases del diagrama
-│   ├── usuarios.py          Usuario (abstracta) → Administrador, DirectorCarrera, UsuarioConsulta
-│   ├── academico.py         Facultad, Carrera, Materia, CursoParalelo, Docente
-│   ├── espacios.py          Aula → Laboratorio
-│   ├── tiempo.py            Dia, JornadaAcademica, FranjaHoraria
-│   └── horario.py           Horario, SesionClase, Conflicto, EstadoHorario
-├── reglas/restricciones.py  Restriccion (abstracta) y sus 4 hijas
-├── servicios/               generador, validador, autenticación, gestor de horarios
-├── repositorios/            catálogo académico y repositorios de horarios (memoria / JSON)
-├── interfaz/                Ventanas Tkinter: login, panel, tabla del horario, diálogo de aprobación
-├── datos/semilla.py         Facultades, materias, docentes, aulas y usuarios de ejemplo
-└── pruebas/test_academa.py  Pruebas unitarias
+├── main.py              raíz de composición: crea los objetos e inyecta las dependencias
+├── modelos/             clases del dominio (Entidad, Docente, Aula, Horario, Usuario, estados...)
+├── reglas/              restricciones (Composite) y estrategias de distribución (Strategy)
+├── servicios/           generador, validador, gestor, fachada, proxy, comandos, observadores...
+├── repositorios/        interfaces, implementación en memoria y SQLite
+├── datos/               constructor del catálogo de ejemplo (Builder) y datos semilla
+├── presentadores/       contratos MVP, presentadores y modelos de vista (sin Tkinter)
+├── vistas/              ventanas Tkinter que implementan los contratos
+├── pruebas/             pruebas automáticas con unittest
+└── docs/                diagrama de clases (draw.io)
 ```
 
-## Conceptos de POO aplicados (links de referencia)
+## Documentación
 
-| Concepto | Fuente | Dónde está en el código |
-|---|---|---|
-| Clase abstracta con `ABC` y `@abstractmethod` | El Libro de Python: *Interfaces y ABC*; atareao: *Clases abstractas* | `Restriccion.validar()`, `Usuario`, `RepositorioHorarios`. Ninguna se puede instanciar (lo verifica una prueba) |
-| Propiedad abstracta (`@property` + `@abstractmethod`) | El Libro de Python: *métodos abstractos* | `Usuario.rol`, `Usuario.alcance` |
-| Interfaz formal | El Libro de Python; atareao: *Interfaces* | `RepositorioHorarios`: solo métodos abstractos, con 2 implementaciones intercambiables |
-| ABC de colecciones (`collections.abc`) | El Libro de Python: *ABC y colecciones* | `Horario(Collection)`: se puede recorrer con `for`, usar `len()` y el operador `in` |
-| Herencia y `super()` | El Libro de Python: *Herencia* | `Laboratorio(Aula)`, `DirectorCarrera(Usuario)`, las 4 restricciones, `RepositorioHorariosJSON(RepositorioHorariosMemoria)` |
-| Modificar y extender métodos heredados | El Libro de Python: *Extendiendo y modificando métodos* | `Laboratorio.cumple_requisitos()` redefine el método; `UsuarioConsulta.puede_consultar()` y `RepositorioHorariosJSON.guardar()` lo extienden con `super()` |
-| Polimorfismo | atareao: *Polimorfismo*; El Libro de Python | El generador y el validador llaman `restriccion.validar()` sin conocer el tipo; el panel pregunta `usuario.puede_aprobar()` y no "¿es director?" |
-| Inyección de dependencias por constructor | PyWombat: *Dependency Injection* | `GestorHorarios(catalogo, generador, validador, repositorio)`, `GeneradorHorarios(catalogo, restricciones)`, `ServicioAutenticacion(usuarios)`. Todo se arma en `main.py` y las pruebas inyectan un repositorio en memoria |
-| Alta cohesión y responsabilidad única | PyWombat; El Libro de Python: *Cohesión* | Cada servicio hace una sola cosa: generar, validar, autenticar o guardar. La interfaz no contiene lógica de horarios |
-| Bajo acoplamiento | El Libro de Python: *Acoplamiento* | La lógica no importa Tkinter; el gestor depende de la interfaz del repositorio, no de JSON |
-| Encapsulamiento (`__` y name mangling) | El Libro de Python: *Encapsulamiento* | `Usuario.__hash`, `Horario.__estado`, `Carrera.__materias` |
-| `@property` con setter que valida | El Libro de Python: *Decorador property* | `Materia.sesiones_semanales`, `CursoParalelo.numero_estudiantes`; el estado del `Horario` es de solo lectura |
-| `@classmethod` y `@staticmethod` | El Libro de Python: *Tipos de métodos* | `Horario.reconstruir()` (constructor alternativo), `Usuario._calcular_hash()` |
-| Abstracción | El Libro de Python: *Abstracción* | La interfaz solo llama `gestor.generar()` y `gestor.aprobar()`, sin conocer el algoritmo |
-
-> Las páginas *Métodos dunder* y *Sobreescribiendo métodos mágicos* de El Libro de Python aún
-> dicen "Próximamente". De todas formas se usan `__str__`, `__iter__`, `__len__` y `__contains__`.
-
-## Relación con el diagrama de clases
-
-| Diagrama | Código | Nota |
-|---|---|---|
-| Usuario, Coordinador | `Usuario`, `DirectorCarrera` | Se agregaron `Administrador` y `UsuarioConsulta` |
-| Facultad, Carrera, Materia, CursoParalelo, Docente | `modelos/academico.py` | Composición: la facultad crea sus carreras y la carrera sus materias y paralelos |
-| Aula, Laboratorio | `modelos/espacios.py` | Herencia `Laboratorio → Aula` |
-| JornadaAcademica, FranjaHoraria | `modelos/tiempo.py` | |
-| DisponibilidadAula, DisponibilidadDocente | Conjuntos internos de `Aula` y `Docente` | `registrar_disponibilidad()`, `verificar_disponibilidad()` |
-| SesionClase, Horario, Conflicto | `modelos/horario.py` | `Horario.generar()/regenerar()` se delegó a `GestorHorarios` (cohesión) |
-| GeneradorHorarios, ValidadorHorarios | `servicios/` | `generar_propuesta()`, `aplicar_restricciones()`, `validar()`, `detectar_conflictos()` |
-| Restriccion y sus 3 hijas | `reglas/restricciones.py` | Se agregó `RestriccionDistribucionSemanal` (deseable) |
-| Tutoria | Pendiente | Próximo avance |
-
-## Pendiente para los siguientes avances
-
-- Tutorías y actividades adicionales de los docentes.
-- Registrar y editar datos desde la interfaz (materias, docentes, aulas, disponibilidad).
-- Mover sesiones a mano, con revalidación automática.
-- Más niveles por carrera y las materias reales de cada facultad.
-- Base de datos (por ejemplo SQLite) en lugar del archivo JSON.
-- Exportar los horarios aprobados (PDF o Excel).
+- [INFORME.md](INFORME.md): informe técnico con POO, herencia, SOLID, patrones, MVP y base de datos.
+- [SOLID.md](SOLID.md): guía de los cinco principios con ejemplos del código.
+- [MVP.md](MVP.md): por qué se eligió MVP y cómo quedó implementado.
+- [docs/Academa_Diagrama_de_Clases.drawio](docs/Academa_Diagrama_de_Clases.drawio): diagrama de clases
+  completo (se abre en [diagrams.net](https://app.diagrams.net)), con una página por capa.

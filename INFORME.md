@@ -1,808 +1,597 @@
-# Informe técnico del código · ACADEMA (primer avance)
+# Informe técnico · ACADEMA (proyecto final)
 
-**Proyecto:** Academa, Sistema Automatizado para la Planificación y Optimización de Horarios Académicos
-**Asignatura:** Programación Orientada a Objetos · ULEAM · Periodo 2026-2
-**Docente:** Ormaza Sabando Jharol Antonio
-**Integrantes:** Carlos Antonio Reyes Carvajal, Leonardo Antonio Delgado Holguín, Aveiga Valencia Juan Pablo,
-Jeremy Matthews Reyes Cedeño, Manuel Hernán Soledispa Chávez
+**Sistema Automatizado para la Planificación y Optimización de Horarios Académicos**
+Programación Orientada a Objetos · ULEAM · Periodo 2026-2
 
-Este informe explica las partes más importantes del código: qué hace cada una, por qué es
-importante y qué concepto de POO aplica. Los fragmentos son extractos del código real
-(algunos recortados con `...` para que se lean mejor).
-
----
+Este informe explica cómo está construido el sistema y dónde se aplica cada tema de la unidad: fundamentos
+de POO, herencia y polimorfismo con clases abstractas e interfaces, principios SOLID, patrones de diseño
+(creacionales, estructurales y de comportamiento), inyección de dependencias y la arquitectura MVP. Para
+ejecutar el programa y ver los usuarios de prueba, consulte el [README](README.md).
 
 ## Índice
 
-1. [Qué hace el avance](#1-qué-hace-el-avance)
-2. [Arquitectura general](#2-arquitectura-general)
-3. [main.py: la raíz de composición](#3-mainpy-la-raíz-de-composición)
-4. [Las restricciones: el corazón de las reglas](#4-las-restricciones-el-corazón-de-las-reglas)
-5. [El generador automático de horarios](#5-el-generador-automático-de-horarios)
-6. [El validador de conflictos](#6-el-validador-de-conflictos)
-7. [Usuarios, contraseñas y permisos](#7-usuarios-contraseñas-y-permisos)
-8. [El Horario y su aprobación](#8-el-horario-y-su-aprobación)
-9. [El gestor de horarios](#9-el-gestor-de-horarios)
-10. [Repositorios: dónde se guardan los datos](#10-repositorios-dónde-se-guardan-los-datos)
-11. [Modelos académicos y espacios](#11-modelos-académicos-y-espacios)
-12. [La interfaz gráfica](#12-la-interfaz-gráfica)
-13. [Flujo completo de uso](#13-flujo-completo-de-uso)
-14. [Pruebas automáticas](#14-pruebas-automáticas)
-15. [Limitaciones y siguientes pasos](#15-limitaciones-y-siguientes-pasos)
+1. [Qué hace el sistema](#1-qué-hace-el-sistema)
+2. [Arquitectura general (MVP)](#2-arquitectura-general-mvp)
+3. [Diagrama de clases](#3-diagrama-de-clases)
+4. [Fundamentos de POO](#4-fundamentos-de-poo)
+5. [Herencia, polimorfismo, clases abstractas e interfaces](#5-herencia-polimorfismo-clases-abstractas-e-interfaces)
+6. [Principios SOLID](#6-principios-solid)
+7. [Patrones de diseño](#7-patrones-de-diseño)
+8. [Inyección de dependencias](#8-inyección-de-dependencias)
+9. [Funcionamiento del sistema](#9-funcionamiento-del-sistema)
+10. [Base de datos](#10-base-de-datos)
+11. [Pruebas automáticas](#11-pruebas-automáticas)
+12. [Cumplimiento de la rúbrica](#12-cumplimiento-de-la-rúbrica)
+13. [Limitaciones y mejoras posibles](#13-limitaciones-y-mejoras-posibles)
 
 ---
 
-## 1. Qué hace el avance
+## 1. Qué hace el sistema
 
-- Maneja **3 facultades** (Ciencias Informáticas, Ciencias Médicas y Ciencias Químicas), con una
-  carrera cada una.
-- Cada carrera tiene **Materia 1 a Materia 5** (genéricas por ahora) y **solo 2 paralelos: A y B**.
-- Cada facultad tiene **aulas convencionales y sus propios laboratorios** (Cómputo, Anatomía,
-  Simulación Clínica, Química).
-- El **administrador** genera los horarios automáticamente. El sistema ubica 22 sesiones por
-  carrera (44 horas semanales), sin cruces, en unos 0.02 segundos.
-- El **director de carrera** de cada facultad entra con usuario y contraseña, revisa el horario
-  de su facultad y lo **aprueba o rechaza**.
-- Un **usuario de consulta** solo puede ver los horarios ya aprobados.
+Academa cubre las 18 funcionalidades del documento ACADEMA2 (la tabla completa está en el README):
 
----
+- **Registro de la información académica:** facultades, carreras, materias (teóricas, prácticas o
+  teórico-prácticas), paralelos A y B, docentes con su carga máxima y las materias que dictan, aulas,
+  laboratorios por especialidad, jornadas y franjas, disponibilidad de docentes y espacios, tutorías y
+  actividades institucionales, y restricciones configurables.
+- **Generación automática** de un horario por carrera, sin cruces y respetando todas las reglas
+  obligatorias, con tres estrategias de distribución.
+- **Detección de conflictos y validación** antes de enviar o aprobar.
+- **Revisión y modificación manual** con verificación previa de cada cambio y opción de deshacer.
+- **Flujo de aprobación:** el administrador envía la propuesta; el director de carrera de la facultad la
+  aprueba o la rechaza con observación y confirmando su contraseña.
+- **Regeneración y nuevas versiones** cuando cambian los datos.
+- **Consulta** por paralelo, docente, espacio, materia o carrera, y **exportación** a CSV y HTML.
+- **Notificaciones y bitácora** de cada acción.
 
-## 2. Arquitectura general
+Datos del primer avance que se mantienen: 3 facultades (FCI, FCM, FCQ), Materia 1 a Materia 5, paralelos A y
+B, un juego de laboratorios por facultad, inicio de sesión, el administrador genera y el director de cada
+facultad aprueba o rechaza.
 
-El código está separado en capas. Cada capa solo conoce a la de abajo:
+## 2. Arquitectura general (MVP)
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│  interfaz/      Ventanas Tkinter (login, panel, tabla)       │  ← lo que ve el usuario
-├──────────────────────────────────────────────────────────────┤
-│  servicios/     GestorHorarios, GeneradorHorarios,           │  ← la lógica de la aplicación
-│                 ValidadorHorarios, ServicioAutenticacion     │
-├──────────────────────────────────────────────────────────────┤
-│  modelos/       Usuario, Facultad, Carrera, Materia, Aula,   │  ← las clases del diagrama
-│  reglas/        Horario, SesionClase... y las Restricciones  │
-├──────────────────────────────────────────────────────────────┤
-│  repositorios/  Catálogo académico y repositorios de horarios│  ← dónde viven los datos
-└──────────────────────────────────────────────────────────────┘
-        main.py crea todos los objetos y los conecta entre sí
+┌─────────────────────────── vistas/ (Tkinter) ───────────────────────────┐
+│ VentanaPrincipal · PantallaLogin · PanelPrincipal · VentanaGestion ...  │
+└──────────────▲───────────────────────────────────┬──────────────────────┘
+   mostrar_...()│ (contratos de presentadores/contratos.py)   │ eventos (clics)
+┌──────────────┴──────── presentadores/ (sin Tkinter) ▼──────────────────────┐
+│ PresentadorLogin · PresentadorPanel · PresentadorCrud (9 hijas) · ...    │
+└──────────────────────────────────┬───────────────────────────────────────┘
+                                   │ usa una sola clase
+┌──────────────────────────────────▼─────── servicios/ ────────────────────┐
+│ FachadaAcadema → ProxyGestorHorarios → GestorHorarios → Generador, Validador │
+│ ServicioAutenticacion · ServicioCatalogo · ServicioUsuarios · Exportación  │
+└──────────────────────────────────┬───────────────────────────────────────┘
+          ┌────────────────────────┼─────────────────────────┐
+┌─────────▼────────┐   ┌───────────▼──────────┐   ┌───────────▼──────────┐
+│ modelos/         │   │ reglas/              │   │ repositorios/        │
+│ dominio y estados│   │ restricciones y      │   │ interfaces, memoria  │
+│                  │   │ estrategias          │   │ y SQLite             │
+└──────────────────┘   └──────────────────────┘   └──────────────────────┘
 ```
 
-**¿Por qué así?** Si mañana se cambia Tkinter por una página web, solo cambia `interfaz/`.
-Si se cambia el archivo JSON por una base de datos, solo cambia `repositorios/`. La lógica de
-horarios no se toca. Esto es **bajo acoplamiento** y **alta cohesión**: cada parte tiene una
-sola responsabilidad y depende lo menos posible de las demás.
+- **Modelo** (`modelos/`, `reglas/`, `servicios/`, `repositorios/`): no importa nada de Tkinter.
+- **Presentador** (`presentadores/`): decide qué ve cada usuario, qué texto va en cada celda, qué botones
+  aparecen y qué mensaje mostrar. Solo conoce **contratos** abstractos de la vista (`VistaPanel`,
+  `VistaCrud`, `VistaLogin`, `VistaDisponibilidad`, `Navegador`) y le entrega datos ya preparados
+  (`DatosTabla`, `CeldaSesion`, `Accion`, `Campo`...).
+- **Vista** (`vistas/`): ventanas Tkinter **pasivas**. Implementan los contratos, dibujan lo que reciben y
+  avisan los clics. Una prueba automática verifica que ningún archivo de `vistas/` importe modelos,
+  servicios, reglas o repositorios.
+- **`main.py`** es la **raíz de composición**: crea todos los objetos concretos y los inyecta.
 
----
+Recorrido de un clic, por ejemplo **Aprobar horario**:
 
-## 3. main.py: la raíz de composición
+1. `PanelPrincipal` llama `presentador.ejecutar("aprobar")`.
+2. `PresentadorPanel` pide a la vista el diálogo de revisión (`vista.pedir_revision(...)`).
+3. Al confirmar, el presentador llama `fachada.aprobar(horario, observacion, contrasena)`.
+4. `FachadaAcadema` confirma la identidad y delega en `ProxyGestorHorarios`, que verifica
+   `usuario.puede_aprobar(horario)`.
+5. `GestorHorarios` valida que no haya conflictos graves, cambia el estado (`EstadoPendiente →
+   EstadoAprobado`), guarda en SQLite y notifica a los observadores (bitácora y notificaciones).
+6. El presentador refresca la vista con el nuevo estado.
 
-📄 [main.py](main.py)
+La comparación entre MVC, MVP y MVVM y la justificación de la elección están en [MVP.md](MVP.md).
 
-**Qué hace:** es el único lugar donde se crean los objetos concretos y se "enchufan" unos en
-otros. El resto del código recibe sus dependencias ya construidas.
+## 3. Diagrama de clases
 
-```python
-def construir_servicios(crear_repositorio=None):
-    catalogo = crear_catalogo_demo()
-    restricciones = crear_restricciones()
-    if crear_repositorio is None:
-        repositorio = RepositorioHorariosJSON(RUTA_HORARIOS, catalogo)
-    else:
-        repositorio = crear_repositorio(catalogo)
-    gestor = GestorHorarios(catalogo,
-                            GeneradorHorarios(catalogo, restricciones),
-                            ValidadorHorarios(restricciones),
-                            repositorio)
-    autenticacion = ServicioAutenticacion(crear_usuarios_demo(catalogo))
-    return autenticacion, gestor
+El diagrama completo está en [docs/Academa_Diagrama_de_Clases.drawio](docs/Academa_Diagrama_de_Clases.drawio)
+(se abre con [diagrams.net](https://app.diagrams.net)). Tiene unas 160 clases organizadas en cuatro páginas:
+dominio, reglas y servicios, persistencia y datos, y MVP. Las clases abstractas aparecen en cursiva con
+«abstract»; la herencia hacia `Entidad`, `Consultable` y `Prototipo` se indica dentro de cada clase para no
+llenar el diagrama de flechas.
+
+Vista resumida del dominio:
+
+```mermaid
+classDiagram
+    direction LR
+    class Entidad {
+        <<abstract>>
+        -id
+        +nombre
+        +describir()*
+        +__eq__()
+        +__hash__()
+    }
+    class Consultable {
+        <<abstract>>
+        +participa_en(sesion)*
+        +consultar_horario(horario)
+    }
+    class Prototipo {
+        <<abstract>>
+        +clonar()*
+    }
+    Entidad <|-- Facultad
+    Entidad <|-- Carrera
+    Entidad <|-- Materia
+    Entidad <|-- CursoParalelo
+    Entidad <|-- Docente
+    Entidad <|-- Aula
+    Entidad <|-- ActividadDocente
+    Entidad <|-- Usuario
+    Consultable <|.. Carrera
+    Consultable <|.. Materia
+    Consultable <|.. CursoParalelo
+    Consultable <|.. Docente
+    Consultable <|.. Aula
+    Aula <|-- Laboratorio
+    ActividadDocente <|-- Tutoria
+    ActividadDocente <|-- ActividadInstitucional
+    Facultad *-- "*" Carrera
+    Carrera *-- "*" Materia
+    Carrera *-- "*" CursoParalelo
+    Docente *-- Disponibilidad
+    Aula *-- Disponibilidad
+    Docente o-- "*" ActividadDocente
+    Prototipo <|.. Horario
+    Prototipo <|.. SesionClase
+    Horario *-- "*" SesionClase
+    Horario --> EstadoHorario
+    SesionClase --> Materia
+    SesionClase --> Docente
+    SesionClase --> CursoParalelo
+    SesionClase --> Aula
+    SesionClase --> FranjaHoraria
+    EstadoHorario <|-- EstadoBorrador
+    EstadoHorario <|-- EstadoPendiente
+    EstadoHorario <|-- EstadoAprobado
+    EstadoHorario <|-- EstadoRechazado
+    Usuario <|-- Administrador
+    Usuario <|-- DirectorCarrera
+    Usuario <|-- UsuarioConsulta
+    UsuarioConsulta <|-- UsuarioDocente
+    Usuario *-- Credencial
 ```
 
-**Por qué es importante:**
+Vista resumida de servicios, patrones y MVP:
 
-- Aplica **inyección de dependencias por constructor** (artículo de PyWombat). El
-  `GestorHorarios` no crea su generador, su validador ni su repositorio: se los pasan.
-- Gracias a eso, la aplicación usa un repositorio que guarda en JSON y **las pruebas usan uno en
-  memoria** sin cambiar una sola línea del gestor:
-
-```python
-# en pruebas/test_academa.py
-construir_servicios(lambda _catalogo: RepositorioHorariosMemoria())
+```mermaid
+classDiagram
+    direction LR
+    class ServicioHorarios { <<interface>> }
+    class Restriccion { <<abstract>> +validar()* }
+    class EstrategiaDistribucion { <<abstract>> +puntuar()* }
+    class Observador { <<interface>> +actualizar()* }
+    class Comando { <<interface>> +ejecutar()* +deshacer()* }
+    class VistaPanel { <<interface>> }
+    PresentadorPanel --> VistaPanel
+    PresentadorPanel --> FachadaAcadema
+    PanelPrincipal ..|> VistaPanel
+    FachadaAcadema --> ServicioHorarios
+    ServicioHorarios <|.. ProxyGestorHorarios
+    ServicioHorarios <|.. GestorHorarios
+    ProxyGestorHorarios --> GestorHorarios
+    Notificador <|-- GestorHorarios
+    Notificador o-- Observador
+    Observador <|.. Bitacora
+    Observador <|.. CentroNotificaciones
+    GestorHorarios --> GeneradorHorarios
+    GestorHorarios --> ValidadorHorarios
+    GestorHorarios --> RepositorioHorarios
+    GestorHorarios *-- HistorialComandos
+    HistorialComandos o-- Comando
+    Comando <|.. ComandoModificarSesion
+    GeneradorHorarios --> EstrategiaDistribucion
+    GeneradorHorarios --> Restriccion
+    Restriccion <|-- ConjuntoRestricciones
+    ConjuntoRestricciones o-- Restriccion
+    RepositorioHorarios <|.. RepositorioHorariosMemoria
+    RepositorioHorariosMemoria <|-- RepositorioHorariosSQLite
 ```
 
-- Las mismas `restricciones` se inyectan al generador y al validador, así que los dos aplican
-  exactamente las mismas reglas.
+## 4. Fundamentos de POO
 
----
+### 4.1 Abstracción y modelado
 
-## 4. Las restricciones: el corazón de las reglas
+Cada concepto del enunciado es una clase con solo los datos y operaciones que el sistema necesita:
+`Facultad`, `Carrera`, `Materia`, `CursoParalelo`, `Docente`, `Aula`, `Laboratorio`, `JornadaAcademica`,
+`FranjaHoraria`, `Disponibilidad`, `Tutoria`, `ActividadInstitucional`, `SesionClase`, `Horario`,
+`Conflicto` y los usuarios. Lo común se abstrae en tres clases base (`modelos/base.py`):
 
-📄 [reglas/restricciones.py](reglas/restricciones.py)
+- **`Entidad`**: todo lo que tiene id y nombre. Valida que no estén vacíos, hace el id de solo lectura, define
+  igualdad por tipo e id y obliga a cada hija a implementar `describir()`.
+- **`Consultable`**: todo lo que se puede usar para consultar un horario (docente, aula, materia, paralelo,
+  carrera). Cada hija dice cuándo `participa_en(sesion)` y hereda `consultar_horario(horario)`.
+- **`Prototipo`**: objetos que se pueden copiar (`Horario`, `SesionClase`).
 
-**Qué hace:** define las reglas que debe cumplir cada sesión de clase. `Restriccion` es una
-**clase abstracta**: no se puede instanciar y obliga a cada hija a implementar `validar()`.
+### 4.2 Clases, objetos y relaciones
 
-```python
-class Restriccion(ABC):
-    def __init__(self, id, tipo, descripcion, prioridad=1):
-        ...
-        self.prioridad = prioridad
-
-    @property
-    def es_obligatoria(self) -> bool:
-        return self.prioridad == 1
-
-    @abstractmethod
-    def validar(self, sesion, sesiones) -> str | None:
-        """None si la sesión cumple la regla; si no, un texto que explica el problema."""
-```
-
-Cada hija redefine `validar()` con su propia regla:
-
-| Clase | Prioridad | Regla |
+| Relación | Ejemplo en Academa | Cómo se ve en el código |
 |---|---|---|
-| `RestriccionDisponibilidad` | 1 (obligatoria) | El docente y el aula están disponibles en esa franja y el docente no pasa su carga máxima |
-| `RestriccionEspacio` | 1 (obligatoria) | El espacio tiene capacidad y es del tipo correcto (teoría en aula, práctica en el laboratorio de su especialidad) |
-| `RestriccionCompatibilidadGrupos` | 1 (obligatoria) | Un mismo paralelo, docente o aula no tiene dos clases a la vez |
-| `RestriccionDistribucionSemanal` | 2 (deseable) | Una materia no se repite el mismo día en un paralelo |
+| Herencia | `Laboratorio` es un `Aula`; `UsuarioDocente` es un `UsuarioConsulta` | `class Laboratorio(Aula)` |
+| Implementación | `RepositorioHorariosMemoria` implementa `RepositorioHorarios` | clase abstracta solo con métodos abstractos |
+| Composición | La carrera solo existe dentro de su facultad; las sesiones dentro del horario; la disponibilidad dentro del docente | `facultad.agregar_carrera(...)` crea la carrera |
+| Agregación | El catálogo reúne docentes y aulas; `ConjuntoRestricciones` reúne restricciones | listas de objetos creados afuera |
+| Asociación | Una `SesionClase` conoce su materia, docente, paralelo, aula y franja | atributos que apuntan a otros objetos |
+| Dependencia | `ServicioCatalogo` usa una `FabricaEspacios` para crear espacios | se recibe o se usa sin guardarse |
 
-Ejemplo de una hija, la que evita los cruces:
+Los objetos reales se crean en `datos/constructor.py` (catálogo de ejemplo) y en `main.py` (servicios).
 
-```python
-class RestriccionCompatibilidadGrupos(Restriccion):
-    def validar(self, sesion, sesiones):
-        for otra in sesiones:
-            if otra is sesion or otra.franja != sesion.franja:
-                continue
-            if otra.curso is sesion.curso:
-                return f"El paralelo {sesion.curso.nombre} tiene dos clases el {sesion.franja}"
-            if otra.docente is sesion.docente:
-                return f"{sesion.docente.nombre} tiene dos clases el {sesion.franja}"
-            if otra.aula is sesion.aula:
-                return f"{sesion.aula.nombre} está ocupada dos veces el {sesion.franja}"
-        return None
-```
+### 4.3 Encapsulamiento
 
-**Por qué es importante:**
+- Atributos privados con doble guion bajo (*name mangling*): `Entidad.__id`, `Usuario.__credencial`,
+  `Horario.__sesiones`, `Horario.__estado`, `Docente.__materias_habilitadas`, `Disponibilidad.__bloqueadas`,
+  `FachadaAcadema.__horarios`...
+- El estado del horario solo cambia con métodos que respetan las reglas (`enviar_a_revision()`, `aprobar()`,
+  `rechazar()`); no existe un `horario.estado = ...` desde afuera.
+- Las listas internas se entregan como tuplas o `frozenset` (`carrera.materias`, `docente.actividades`,
+  `disponibilidad.bloqueadas`) para que nadie las modifique sin pasar por la clase.
+- La contraseña nunca se guarda: `Credencial` guarda sal y hash PBKDF2-SHA256 y compara con
+  `hmac.compare_digest`.
 
-- Es el mejor ejemplo de **polimorfismo** del proyecto. El generador y el validador recorren una
-  lista de restricciones y llaman `restriccion.validar()` sin saber de qué tipo es cada una.
-- Para agregar una regla nueva (por ejemplo "no dar clases después de las 16:00") basta con
-  crear otra hija de `Restriccion` y agregarla en `crear_restricciones()` de `main.py`. **No hay
-  que tocar ni el generador ni el validador.**
-- La **prioridad** separa las reglas que no se pueden romper (1) de las preferencias (2+).
+### 4.4 Propiedades
 
----
+`@property` con *setter* que valida antes de aceptar el dato:
 
-## 5. El generador automático de horarios
+| Clase | Propiedad | Validación |
+|---|---|---|
+| `Entidad` | `id` (solo lectura), `nombre` | texto no vacío |
+| `Docente` | `cedula`, `email`, `carga_horaria_maxima` | 10 dígitos, formato de correo, entre 2 y 40 horas |
+| `Aula` | `capacidad` | entre 1 y 300 |
+| `Materia` | `nivel`, `sesiones_semanales` | nivel 1–10, sesiones 1–5 y coherentes con el tipo |
+| `CursoParalelo` | `numero_estudiantes` | entre 1 y 200 |
+| `Usuario` | `nombre_usuario` | 3 a 30 caracteres permitidos |
+| `Restriccion` | `prioridad` | 1 (obligatoria) o 2 (deseable) |
+| `GeneradorHorarios` | `estrategia` | debe ser una `EstrategiaDistribucion` |
 
-📄 [servicios/generador.py](servicios/generador.py)
+También hay propiedades calculadas: `JornadaAcademica.franjas`, `Horario.horas_totales`,
+`SesionClase.requiere_laboratorio`, `Usuario.rol`, `Usuario.alcance`.
 
-Es la parte más compleja del avance. Usa un algoritmo de **búsqueda con retroceso**
-(*backtracking*), que funciona como armar un rompecabezas: se coloca una pieza; si más adelante
-una pieza no entra, se quita la anterior y se prueba otra posición.
+### 4.5 Constructores
 
-### 5.1 Paso 1: calcular qué sesiones hay que ubicar
+- Cada clase hija llama al constructor del padre con `super().__init__(...)` (por ejemplo `Laboratorio`,
+  `Tutoria`, `DirectorCarrera`, los repositorios SQLite).
+- Python no permite varios `__init__`, así que la "sobrecarga de constructores" se hace con
+  **constructores alternativos** `@classmethod`:
+  - `Credencial.crear(contrasena)` y `Credencial.desde_hex(sal, hash)`.
+  - `Horario.reconstruir(...)` para volver a armar un horario leído de la base de datos.
+  - `Restriccion.desde_configuracion(datos, catalogo)` y `_crear(...)`, que cada regla redefine.
+  - `EstadoHorario.desde_clave(clave)` (método estático) crea el estado correcto a partir de su clave.
 
-```python
-def _requerimientos(self, carrera):
-    requerimientos = [
-        RequerimientoSesion(materia, curso, especialidad, numero)
-        for curso in carrera.paralelos
-        for materia in carrera.materias if materia.nivel == curso.nivel
-        for numero, especialidad in enumerate(materia.definir_requisitos_espacio(), 1)
-    ]
-    ...
-    def dificultad(r):
-        habilitados = sum(d.puede_dictar(r.materia) for d in docentes)
-        return (r.especialidad is None, habilitados, r.materia.id, r.curso.nombre, r.numero)
+### 4.6 Métodos
 
-    return sorted(requerimientos, key=dificultad)
-```
+- **De instancia**: la mayoría (`docente.puede_dictar(materia)`, `horario.agregar_sesion(sesion)`).
+- **De clase** (`@classmethod`): los constructores alternativos.
+- **Estáticos** (`@staticmethod`): `Entidad._validar_texto`, `Credencial._calcular`, `ServicioCatalogo._nuevo_id`.
+- **Abstractos** (`@abstractmethod`): `describir`, `participa_en`, `validar`, `puntuar`, `actualizar`,
+  `ejecutar`/`deshacer` y todos los métodos de los contratos de vista y de repositorio.
 
-- Por cada paralelo (A y B) y cada materia, crea tantas sesiones como `sesiones_semanales`
-  tenga la materia. Cada sesión sabe si va en aula (`None`) o en un laboratorio de cierta
-  especialidad.
-- **Ordena de la más difícil a la más fácil:** primero las de laboratorio (hay pocos) y luego las
-  materias con menos docentes habilitados. Ubicar primero lo difícil evita quedarse sin opciones
-  al final.
+### 4.7 Sobrecarga
 
-### 5.2 Paso 2: la búsqueda con retroceso
+- **Sobrecarga de métodos** con `functools.singledispatchmethod`: `Horario.sesiones_de(criterio)` responde
+  distinto según el tipo del argumento: un `Consultable` (docente, aula, materia, paralelo o carrera), un
+  `Dia` o una `FranjaHoraria`. Con otro tipo lanza `TypeError`.
+- **Sobrecarga de operadores**: `__eq__` y `__hash__` en `Entidad` y `EstadoHorario`; `__lt__` con
+  `@total_ordering` en `FranjaHoraria` (las franjas se ordenan con `sorted`); `__iter__`, `__len__` y
+  `__contains__` en `Horario` (es una `Collection` de Python); `__iter__` y `__len__` en `Facultad` y
+  `ConjuntoRestricciones`; `__contains__` en `Carrera`; `__len__` en `Disponibilidad`; `__getitem__` e
+  `__iter__` en `RegistroCreadores`.
+- **Parámetros opcionales** para variantes de un mismo método: `generar_propuesta(carrera, sesiones_ocupadas=(),
+  semilla=None, estrategia=None, version=1)`.
 
-```python
-def _asignar(self, b, indice):
-    if indice == len(b.requerimientos):
-        return True                                   # ¡todas ubicadas!
-    req = b.requerimientos[indice]
-    clave = (req.curso.id, req.materia.id)
-    for candidata in self._candidatas(b, req):
-        ...
-        if self.aplicar_restricciones(candidata, b.contexto):
-            continue                                  # rompe una regla obligatoria: siguiente
-        docente_nuevo = clave not in b.docente_de
-        if docente_nuevo:
-            b.docente_de[clave] = candidata.docente
-        b.asignadas.append(candidata)
-        b.contexto.append(candidata)
-        if self._asignar(b, indice + 1):              # intenta ubicar la siguiente sesión
-            return True
-        b.asignadas.pop()                             # retroceso: se deshace y se prueba otra
-        b.contexto.pop()
-        if docente_nuevo:
-            del b.docente_de[clave]
-    return False
-```
+## 5. Herencia, polimorfismo, clases abstractas e interfaces
 
-- La función es **recursiva**: ubica una sesión y se llama a sí misma para la siguiente.
-- Si la siguiente no tiene ninguna opción válida, la llamada devuelve `False`. Entonces se quita
-  la sesión actual (`pop()`) y se prueba su siguiente candidata.
-- `docente_de` garantiza que **un mismo docente dicte todas las sesiones de una materia en un
-  paralelo** (no tendría sentido que Materia 1 del paralelo A la den dos profesores distintos).
-- Hay un límite de pasos (`max_pasos`). Si los datos son imposibles de cumplir, el sistema avisa
-  con un mensaje claro en vez de quedarse colgado.
+### 5.1 Jerarquías
 
-### 5.3 Paso 3: probar primero las mejores opciones
+| Padre (abstracto) | Hijas | Qué redefine cada hija |
+|---|---|---|
+| `Usuario` | `Administrador`, `DirectorCarrera`, `UsuarioConsulta` → `UsuarioDocente` | `rol`, `alcance`, `puede_generar/ver/aprobar/modificar`, `interesado_en` |
+| `Aula` | `Laboratorio` | `tipo`, `es_laboratorio`, `cumple_requisitos` |
+| `ActividadDocente` | `Tutoria`, `ActividadInstitucional` | `tipo`, `verificar_compatibilidad` (la tutoría también ocupa al paralelo) |
+| `EstadoHorario` | `EstadoBorrador`, `EstadoPendiente`, `EstadoAprobado`, `EstadoRechazado` | transiciones y `describir` |
+| `Restriccion` | 7 reglas y `ConjuntoRestricciones` | `validar` |
+| `EstrategiaDistribucion` | `DistribucionEquilibrada`, `DistribucionCompacta`, `DistribucionMatutina` | `puntuar` |
+| `FabricaEspacios` | `FabricaInformatica`, `FabricaMedicina`, `FabricaQuimica`, `FabricaGenerica` | especialidades y equipamiento |
+| `CreadorUsuarios` | un creador por rol | `crear_usuario` |
+| `Exportador` | `ExportadorCSV`, `ExportadorHTML` | `_inicio`, `_fila`, `_fin` |
+| `PresentadorCrud` | 9 presentadores de gestión | `elementos`, `fila`, `campos`, `crear`, `actualizar`, `borrar` |
+| `RepositorioXMemoria` | `RepositorioXSQLite` (seis repositorios) | `guardar` y `cargar` con `super()` |
 
-```python
-def _preferencia(self, b, sesion):
-    """Menor = mejor."""
-    deseables_incumplidas = len(sesion.validar_asignacion(self.deseables, b.asignadas))
-    clases_ese_dia = sum(1 for s in b.asignadas
-                         if s.curso is sesion.curso and s.franja.dia is sesion.franja.dia)
-    return (deseables_incumplidas, clases_ese_dia, sesion.franja.hora_inicio, b.orden_dias[sesion.franja.dia])
-```
+### 5.2 Clases abstractas e interfaces
 
-Las combinaciones franja + docente + aula se ordenan por esta tupla. Python compara tuplas
-elemento por elemento, así que el criterio es:
+Todas usan `abc.ABC` y `@abstractmethod`, así que no se pueden instanciar y obligan a las hijas a
+implementar sus métodos (lo verifica `test_clases_abstractas_no_se_pueden_instanciar`).
 
-1. Primero, las que **no rompen reglas deseables** (que la materia no se repita el mismo día).
-2. Luego, el **día con menos clases** para ese paralelo, para repartir la semana.
-3. Después, la **hora más temprana**, para que el horario salga compacto.
-4. Por último, el orden de los días.
+- **Clases abstractas** (tienen código común y métodos abstractos): `Entidad`, `Usuario`, `ActividadDocente`,
+  `EstadoHorario`, `Restriccion`, `FabricaEspacios`, `CreadorUsuarios`, `Exportador`, `PresentadorCrud`.
+- **Interfaces** (solo métodos abstractos, son contratos): `Consultable`, `Prototipo`, `RepositorioCatalogo`,
+  `RepositorioHorarios`, `PapeleraHorarios`, `RepositorioUsuarios`, `RepositorioRestricciones`,
+  `RepositorioEventos`, `RepositorioNotificaciones`, `ServicioHorarios`, `Observador`, `Comando`,
+  `FuenteTabular`, `EstrategiaDistribucion`, `ConstructorAcademico` y los contratos MVP `VistaLogin`,
+  `VistaPanel`, `VistaCrud`, `VistaDisponibilidad` y `Navegador`.
 
-Esto es lo que hace que el horario salga **ordenado**: de lunes a viernes, empezando a las 07:00
-y sin huecos innecesarios.
+### 5.3 Herencia múltiple
 
-Además, en `_candidatas()`:
+- `Docente(Entidad, Consultable)`, y lo mismo `Aula`, `Materia`, `CursoParalelo` y `Carrera`.
+- `Horario(Collection, Prototipo)`: es una colección de Python y además se puede clonar.
+- `GestorHorarios(ServicioHorarios, Notificador)`: implementa el servicio y además avisa a observadores.
+- `PanelPrincipal(ttk.Frame, VistaPanel)`: es un widget de Tkinter y cumple el contrato de la vista.
 
-- Los docentes se ordenan por **carga horaria actual**, para repartir el trabajo.
-- Las aulas se ordenan por **capacidad, de menor a mayor**, para no gastar un aula grande cuando
-  basta una pequeña.
+### 5.4 Polimorfismo
 
-### 5.4 Generar y regenerar
+El código pregunta **qué puede hacer** un objeto, nunca **de qué clase es**:
 
 ```python
-dias = list(Dia)
-azar = None
-if semilla is not None:
-    azar = random.Random(semilla)
-    azar.shuffle(dias)
+# presentadores/panel.py: no hay ningún "if rol == ..."
+if horario is not None and usuario.puede_aprobar(horario):
+    principales += [Accion("rechazar", "Rechazar", "peligro"), Accion("aprobar", "Aprobar horario", "exito")]
+
+# servicios/observadores.py: cada usuario decide si le interesa el evento
+for usuario in self.__usuarios.listar():
+    if usuario.interesado_en(evento): ...
+
+# reglas/restricciones.py: el generador no sabe qué regla está usando
+if b.obligatorias.validar(candidata, b.contexto): continue
 ```
 
-- **Generar** (sin semilla) siempre da el mismo horario ordenado.
-- **Regenerar** usa una semilla aleatoria que mezcla el orden de los días y de los docentes con
-  igual carga. Así sale **otra propuesta distinta pero igual de válida**. Es útil cuando el
-  director rechaza la primera.
+Otros ejemplos: `aula.cumple_requisitos()` (aula y laboratorio responden distinto), `estado.editar()` (cada
+estado decide la transición), `exportador.exportar()` y `entidad.consultar_horario()`, que el servicio de
+catálogo usa para saber si un docente, aula, materia o paralelo está en un horario antes de eliminarlo.
 
----
+### 5.5 Uso de `super()`
 
-## 6. El validador de conflictos
+`Tutoria.verificar_compatibilidad` llama a `super()` y agrega la condición del paralelo;
+`DirectorCarrera.puede_consultar` y `UsuarioConsulta.puede_consultar` amplían la regla del padre; los
+repositorios SQLite llaman a `super().guardar()` antes de escribir en la base de datos.
 
-📄 [servicios/validador.py](servicios/validador.py)
+## 6. Principios SOLID
 
-**Qué hace:** revisa un horario completo y devuelve la lista de conflictos.
-
-```python
-def detectar_conflictos(self, horario, otras_sesiones=()):
-    todas = list(horario) + list(otras_sesiones)
-    conflictos = {}
-    for sesion in horario:
-        for restriccion in self.restricciones:
-            problema = restriccion.validar(sesion, todas)       # polimorfismo
-            if not problema:
-                continue
-            clave = (restriccion.tipo, problema)    # un cruce aparece en las dos sesiones: se une
-            if clave not in conflictos:
-                conflictos[clave] = Conflicto(len(conflictos) + 1, restriccion.tipo, problema,
-                                              restriccion.prioridad)
-            conflictos[clave].sesiones_involucradas.append(sesion)
-    return sorted(conflictos.values(), key=lambda c: (c.prioridad, c.id))
-```
-
-**Por qué es importante:**
-
-- El generador **construye** un horario válido; el validador lo **comprueba**. Es una segunda
-  línea de defensa, sobre todo para cuando en el futuro se permita mover sesiones a mano.
-- Un cruce entre dos sesiones se detecta dos veces (una desde cada sesión). El diccionario
-  `conflictos` las **une en un solo conflicto** con las dos sesiones involucradas.
-- `otras_sesiones` permite detectar choques con horarios de **otras carreras** que compartan
-  aulas o docentes.
-- En la interfaz se muestra como la etiqueta **✓ SIN CONFLICTOS**, o con un botón "Ver detalle"
-  si hay problemas.
-
----
-
-## 7. Usuarios, contraseñas y permisos
-
-📄 [modelos/usuarios.py](modelos/usuarios.py) · [servicios/autenticacion.py](servicios/autenticacion.py)
-
-### 7.1 Usuario es abstracta y cada rol responde a su manera
-
-```python
-class Usuario(ABC):
-    @property
-    @abstractmethod
-    def rol(self) -> str: ...
-
-    @abstractmethod
-    def puede_generar(self) -> bool: ...
-
-    @abstractmethod
-    def puede_ver(self, carrera) -> bool: ...
-
-    @abstractmethod
-    def puede_aprobar(self, horario) -> bool: ...
-
-    def puede_consultar(self, horario) -> bool:
-        return self.puede_ver(horario.carrera)
-```
-
-| Pregunta | Administrador | DirectorCarrera | UsuarioConsulta |
-|---|---|---|---|
-| `puede_generar()` | Sí | No | No |
-| `puede_ver(carrera)` | Todas | Solo las de su facultad | Todas |
-| `puede_aprobar(horario)` | No | Sí, si es de su facultad y está pendiente | No |
-| `puede_consultar(horario)` | Sí | Sí, de su facultad | Solo si está aprobado |
-
-Ejemplo de herencia que **extiende** un método con `super()`:
-
-```python
-class UsuarioConsulta(Usuario):
-    def puede_consultar(self, horario):
-        return super().puede_consultar(horario) and horario.estado is EstadoHorario.APROBADO
-```
-
-**Por qué es importante:** la interfaz y el horario **nunca preguntan "¿es director?"**. Le
-preguntan al usuario si puede hacer algo, y cada clase responde a su manera (polimorfismo). Si
-se agrega un rol nuevo (por ejemplo "Decano"), basta con crear otra hija de `Usuario`.
-
-Una decisión de diseño: **el administrador genera, pero no aprueba**. Así quien hace el horario
-no es quien lo autoriza (separación de funciones).
-
-### 7.2 Las contraseñas nunca se guardan en texto plano
-
-```python
-def __init__(self, id, nombre, nombre_usuario, email, contrasena):
-    ...
-    self.__sal = secrets.token_bytes(16)
-    self.__hash = self._calcular_hash(contrasena, self.__sal)
-
-@staticmethod
-def _calcular_hash(contrasena, sal):
-    return hashlib.pbkdf2_hmac("sha256", contrasena.encode("utf-8"), sal, Usuario.ITERACIONES_HASH)
-
-def verificar_contrasena(self, contrasena):
-    return hmac.compare_digest(self._calcular_hash(contrasena, self.__sal), self.__hash)
-```
-
-- Se guarda un **hash con sal** (PBKDF2-SHA256, 100 000 iteraciones), no la contraseña. Aunque
-  alguien vea los datos del objeto, no puede leer la contraseña.
-- `__hash` y `__sal` usan **doble guion bajo** (name mangling): Python los renombra a
-  `_Usuario__hash` y quedan protegidos del acceso externo (**encapsulamiento**).
-- `_calcular_hash` es un `@staticmethod` porque no necesita ni `self` ni `cls`.
-- `hmac.compare_digest` compara en tiempo constante, una buena práctica de seguridad.
-
-### 7.3 Inicio de sesión
-
-```python
-def iniciar_sesion(self, nombre_usuario, contrasena):
-    usuario = self._usuarios.get(nombre_usuario.strip().lower())
-    # Mismo mensaje si falla el usuario o la contraseña: no se revela qué usuarios existen.
-    if usuario is None or not usuario.iniciar_sesion(contrasena):
-        raise CredencialesInvalidas("Usuario o contraseña incorrectos")
-    self._actual = usuario
-    return usuario
-```
-
-Al aprobar o rechazar, se vuelve a pedir la contraseña con `confirmar_identidad()`, a modo de
-**firma**.
-
----
-
-## 8. El Horario y su aprobación
-
-📄 [modelos/horario.py](modelos/horario.py)
-
-### 8.1 Horario se comporta como una colección de Python
-
-```python
-class Horario(Collection):
-    def __iter__(self):
-        return iter(self.__sesiones)
-
-    def __len__(self):
-        return len(self.__sesiones)
-
-    def __contains__(self, sesion):
-        return sesion in self.__sesiones
-```
-
-Al heredar de `collections.abc.Collection` e implementar esos tres métodos, un horario se puede
-usar como cualquier lista: `for sesion in horario`, `len(horario)` y `sesion in horario`. Esto
-aplica la sección *ABC y colecciones* de El Libro de Python.
-
-### 8.2 El estado está protegido
-
-```python
-@property
-def estado(self) -> EstadoHorario:
-    return self.__estado
-```
-
-`estado` es de **solo lectura**: no existe `horario.estado = ...`. La única forma de cambiarlo es
-con `aprobar()` o `rechazar()`, que verifican los permisos:
-
-```python
-def rechazar(self, usuario, observacion):
-    if not observacion.strip():
-        raise ValueError("Indique el motivo del rechazo para que el administrador pueda corregirlo")
-    self.__registrar_revision(usuario, EstadoHorario.RECHAZADO, observacion)
-
-def __registrar_revision(self, usuario, estado, observacion):
-    # El horario no pregunta "¿es director?": le pregunta al usuario si puede (polimorfismo).
-    if not usuario.puede_aprobar(self):
-        raise PermissionError(f"{usuario.nombre} no puede revisar el horario de {self.carrera.nombre}")
-    self.__estado = estado
-    self.__revisado_por = usuario.nombre
-    self.__fecha_revision = datetime.now()
-    self.__observacion = observacion.strip()
-```
-
-- Un horario **aprobado queda bloqueado**: `agregar_sesion()` y `eliminar_sesion()` lanzan
-  `PermissionError`.
-- Un rechazo **exige un motivo**, para que el administrador sepa qué corregir.
-
-Estados posibles:
-
-```
-            generar / regenerar
-                    │
-                    ▼
-           ┌─────────────────┐   aprobar (director)    ┌──────────┐
-           │    PENDIENTE    │ ──────────────────────▶ │ APROBADO │ (bloqueado)
-           └─────────────────┘                         └──────────┘
-                    │ rechazar con motivo (director)
-                    ▼
-           ┌─────────────────┐
-           │    RECHAZADO    │ ── regenerar (admin) ──▶ vuelve a PENDIENTE
-           └─────────────────┘
-```
-
-### 8.3 Constructor alternativo con @classmethod
-
-```python
-@classmethod
-def reconstruir(cls, id, carrera, sesiones, fecha_generacion, estado, ...):
-    """Constructor alternativo: rearma un horario guardado (lo usan los repositorios)."""
-    horario = cls(id, carrera, sesiones, fecha_generacion)
-    horario.__estado = estado
-    ...
-    return horario
-```
-
-Cuando el repositorio lee el JSON necesita crear un horario que ya estaba aprobado. Como el
-estado es privado, se usa un **constructor alternativo** dentro de la propia clase.
-
----
-
-## 9. El gestor de horarios
-
-📄 [servicios/gestor_horarios.py](servicios/gestor_horarios.py)
-
-**Qué hace:** coordina todo el proceso. Es el único servicio que usa la interfaz.
-
-```python
-def generar(self, usuario, carrera, regenerar=False):
-    if not usuario.puede_generar():
-        raise PermissionError("Solo el administrador puede generar horarios")
-    semilla = random.randrange(1_000_000) if regenerar else None
-    horario = self.generador.generar_propuesta(carrera, self._sesiones_de_otras(carrera), semilla)
-    self.repositorio.guardar(horario)
-    return horario
-
-def aprobar(self, usuario, horario, observacion=""):
-    graves = [c for c in self.conflictos(horario) if c.es_grave]
-    if graves:
-        raise ValueError(f"No se puede aprobar: el horario tiene {len(graves)} conflicto(s) sin resolver")
-    horario.aprobar(usuario, observacion)
-    self.repositorio.guardar(horario)
-```
-
-**Puntos clave:**
-
-- Verifica permisos **antes** de hacer cualquier cosa.
-- Al generar una carrera, le pasa al generador las sesiones de **las otras carreras**
-  (`_sesiones_de_otras`), para no reservar un aula o un docente que ya está ocupado.
-- **No permite aprobar un horario que tenga conflictos graves**, aunque quien lo apruebe sea el
-  director correcto.
-- Después de cada cambio guarda en el repositorio, sin saber si es JSON o memoria.
-
----
-
-## 10. Repositorios: dónde se guardan los datos
-
-📄 [repositorios/horarios.py](repositorios/horarios.py) · [repositorios/catalogo.py](repositorios/catalogo.py)
-
-### 10.1 Interfaz formal
-
-```python
-class RepositorioHorarios(ABC):
-    @abstractmethod
-    def guardar(self, horario): ...
-
-    @abstractmethod
-    def obtener(self, carrera_id): ...
-
-    @abstractmethod
-    def listar(self): ...
-```
-
-Es una **interfaz formal**: solo declara métodos, sin implementarlos. Hay dos implementaciones
-intercambiables:
-
-```
-RepositorioHorarios (interfaz)
-  └── RepositorioHorariosMemoria        → guarda en un diccionario (pruebas)
-        └── RepositorioHorariosJSON     → además escribe en datos/horarios.json (aplicación)
-```
-
-`RepositorioHorariosJSON` **extiende** al de memoria con `super()`:
-
-```python
-def guardar(self, horario):
-    super().guardar(horario)     # lo guarda en memoria (lógica heredada)
-    self._escribir()             # y además lo escribe en disco
-```
-
-### 10.2 Escritura segura
-
-```python
-temporal = self.ruta.with_suffix(".tmp")
-temporal.write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
-os.replace(temporal, self.ruta)     # reemplazo atómico: nunca queda un archivo a medias
-```
-
-Primero se escribe un archivo temporal y luego se reemplaza el original de una sola vez. Si el
-programa se cierra a mitad de la escritura, el archivo anterior sigue intacto.
-
-En el JSON se guardan **solo los id** (materia, docente, aula, franja). Al cargar, se buscan en
-el catálogo. Si algún dato ya no existe (por ejemplo, se cambió la semilla), ese horario se
-descarta con un aviso en vez de romper el programa.
-
----
-
-## 11. Modelos académicos y espacios
-
-📄 [modelos/academico.py](modelos/academico.py) · [modelos/espacios.py](modelos/espacios.py) · [modelos/tiempo.py](modelos/tiempo.py)
-
-### 11.1 Composición: la parte la crea el todo
-
-```python
-class Facultad:
-    def agregar_carrera(self, id, nombre) -> Carrera:
-        carrera = Carrera(id, nombre, self)
-        self.__carreras.append(carrera)
-        return carrera
-```
-
-Igual que en el diagrama (rombo de composición), la facultad **crea** sus carreras y la carrera
-crea sus materias y paralelos. Así una carrera nunca existe sin su facultad.
-
-### 11.2 Solo paralelos A y B
-
-```python
-class Carrera:
-    PARALELOS_PERMITIDOS = ("A", "B")      # en este avance solo se trabaja con 2 paralelos
-
-    def agregar_paralelo(self, nombre, nivel, numero_estudiantes):
-        if nombre not in self.PARALELOS_PERMITIDOS:
-            raise ValueError(f"Paralelo '{nombre}' no permitido. ...")
-```
-
-El límite es un atributo de clase. Para permitir más paralelos en el futuro basta con cambiar
-esa tupla.
-
-### 11.3 Qué espacio necesita cada sesión
-
-```python
-def definir_requisitos_espacio(self) -> list[str | None]:
-    n = self.sesiones_semanales
-    if self.tipo is TipoMateria.TEORICA:
-        return [None] * n                                   # todas en aula
-    if self.tipo is TipoMateria.PRACTICA:
-        return [self.especialidad_laboratorio] * n          # todas en laboratorio
-    return [None] * (n - 1) + [self.especialidad_laboratorio]   # teórico-práctica
-```
-
-Por ejemplo, Materia 3 (teórico-práctica, 3 sesiones) devuelve `[None, None, "Cómputo"]`: dos
-sesiones en aula y una en el laboratorio de Cómputo. Esto responde al caso del documento del
-proyecto: *una materia puede requerir una sesión teórica en aula y otra práctica en laboratorio*.
-
-### 11.4 Validación con @property y setter
-
-```python
-@property
-def sesiones_semanales(self) -> int:
-    return self.__sesiones_semanales
-
-@sesiones_semanales.setter
-def sesiones_semanales(self, valor: int) -> None:
-    if not 1 <= valor <= 5:
-        raise ValueError("Una materia debe tener entre 1 y 5 sesiones semanales")
-    ...
-    self.__sesiones_semanales = valor
-```
-
-Aunque se escriba `materia.sesiones_semanales = 0`, el setter lo rechaza. Lo mismo pasa con
-`CursoParalelo.numero_estudiantes`. Esto aplica el artículo *Decorador property*.
-
-### 11.5 Laboratorio hereda de Aula
-
-```python
-class Aula:
-    def cumple_requisitos(self, numero_estudiantes, especialidad):
-        """Un aula convencional solo recibe sesiones teóricas (sin especialidad)."""
-        return especialidad is None and numero_estudiantes <= self.capacidad
-
-class Laboratorio(Aula):
-    def __init__(self, id, nombre, capacidad, facultad_id, especialidad, equipamiento):
-        super().__init__(id, nombre, capacidad, facultad_id)
-        self.especialidad = especialidad
-        self.equipamiento = list(equipamiento)
-
-    def cumple_requisitos(self, numero_estudiantes, especialidad):
-        return (self.verificar_equipamiento_requerido(especialidad)
-                and numero_estudiantes <= self.capacidad)
-```
-
-- `Laboratorio` **reutiliza** el constructor de `Aula` con `super()` y agrega lo suyo
-  (herencia).
-- `cumple_requisitos()` se **redefine**: un aula acepta solo teoría y un laboratorio acepta
-  solo prácticas de su especialidad. El generador pregunta `aula.cumple_requisitos(...)` sin
-  saber cuál de las dos es (polimorfismo).
-
-### 11.6 Franjas horarias
-
-`JornadaAcademica.crear_franjas()` divide cada jornada en bloques de 2 horas para cada día:
-
-- Matutina, 07:00 a 13:00: bloques 07-09, 09-11 y 11-13.
-- Vespertina, 14:00 a 18:00: bloques 14-16 y 16-18.
-
-En total son 25 franjas por semana. `FranjaHoraria` es un `@dataclass(frozen=True)`: inmutable,
-así que se puede comparar y usar como clave de diccionario.
-
----
-
-## 12. La interfaz gráfica
-
-📄 [interfaz/](interfaz/)
-
-| Archivo | Qué hace |
+| Principio | Dónde se aplica |
 |---|---|
-| `app.py` | Ventana principal; cambia entre el login y el panel |
-| `login.py` | Pantalla de inicio de sesión (la contraseña se muestra con •) |
-| `panel.py` | Panel principal: lista de carreras, botones según el rol, tabla, leyenda y validación |
-| `tabla_horario.py` | Dibuja la cuadrícula semanal (días × franjas, con el receso del almuerzo) |
-| `dialogos.py` | Ventana para aprobar o rechazar con observación y contraseña |
-| `tema.py` | Colores y estilos compartidos |
+| **S** Responsabilidad única | `GeneradorHorarios` genera, `ValidadorHorarios` detecta conflictos, `ServicioAutenticacion` maneja la sesión, cada repositorio guarda un tipo de dato, el presentador decide y la vista dibuja. `Disponibilidad` es un componente aparte que reutilizan docentes y aulas. |
+| **O** Abierto / cerrado | Las reglas de tutorías y franjas bloqueadas se agregaron como nuevas hijas de `Restriccion` sin tocar el generador. Igual con estrategias, exportadores, creadores de usuarios, fábricas de espacios y pestañas de gestión. |
+| **L** Sustitución de Liskov | Cada repositorio SQLite hereda del de memoria y llama a `super()`; la aplicación usa SQLite y las pruebas memoria. La vista falsa reemplaza a la de Tkinter. `UsuarioDocente` se usa donde se espera un `UsuarioConsulta`. |
+| **I** Segregación de interfaces | `RepositorioHorarios` tiene 3 métodos; borrar está aparte en `PapeleraHorarios`. Un repositorio pequeño por tipo de dato. Contratos de vista separados por pantalla. |
+| **D** Inversión de dependencias | Los servicios reciben interfaces (`RepositorioHorarios`, `Restriccion`, `EstrategiaDistribucion`, `ServicioHorarios`) y todo se arma en `main.py`. Los presentadores dependen de los contratos de vista, no de Tkinter. |
 
-### 12.1 Los botones dependen de lo que el usuario puede hacer
+La guía detallada con contraejemplos está en [SOLID.md](SOLID.md).
 
-```python
-def _crear_acciones(self, horario):
-    botones = []
-    if self.usuario.puede_generar():
-        if horario is None:
-            botones.append(("Generar horario", "Primario.TButton", lambda: self._generar(False)))
-        else:
-            botones.append(("Regenerar propuesta", "Secundario.TButton", lambda: self._generar(True)))
-    if horario is not None and self.usuario.puede_aprobar(horario):
-        botones.append(("Rechazar", "Peligro.TButton", lambda: self._revisar(aprobar=False)))
-        botones.append(("Aprobar horario", "Exito.TButton", lambda: self._revisar(aprobar=True)))
-```
+## 7. Patrones de diseño
 
-No hay ningún `if rol == "admin"`. El mismo código muestra **Generar** al administrador y
-**Aprobar / Rechazar** al director, porque cada usuario responde distinto a `puede_generar()` y
-`puede_aprobar()`.
+Se aplican **13 patrones**: 4 creacionales, 4 estructurales y 5 de comportamiento.
 
-### 12.2 Varias formas de consultar el horario
+| Tipo | Patrón | Clases | Archivo | Qué resuelve |
+|---|---|---|---|---|
+| Creacional | **Factory Method** | `CreadorUsuarios` y `CreadorAdministrador`, `CreadorDirector`, `CreadorDocente`, `CreadorConsulta`; `RegistroCreadores` | `servicios/usuarios.py` | Cada creador decide qué tipo de usuario construir (y qué dato extra necesita: facultad o docente). Agregar un rol es agregar un creador. |
+| Creacional | **Abstract Factory** | `FabricaEspacios` y una fábrica por facultad | `modelos/fabricas_espacios.py` | Cada facultad crea su familia de espacios (aulas con sus características y laboratorios con su especialidad y equipamiento). |
+| Creacional | **Builder** | `ConstructorAcademico`, `ConstructorCatalogo`, `DirectorUniversidad` | `datos/constructor.py` | El catálogo de ejemplo se arma paso a paso; el director define el orden de los pasos. |
+| Creacional | **Prototype** | `Prototipo`, `Horario.clonar()`, `SesionClase.clonar()` | `modelos/horario.py` | "Crear nueva versión" copia el horario aprobado; el editor prueba cambios sobre una copia de la sesión. |
+| Estructural | **Facade** | `FachadaAcadema` | `servicios/fachada.py` | Los presentadores usan una sola clase en lugar de diez servicios. |
+| Estructural | **Proxy** (de protección) | `ProxyGestorHorarios` | `servicios/gestor_horarios.py` | Revisa los permisos del usuario antes de delegar al gestor real. |
+| Estructural | **Adapter** | `AdaptadorHorario` → `FuenteTabular` | `servicios/exportacion.py` | Los exportadores esperan filas y columnas; el adaptador convierte el horario a ese formato. |
+| Estructural | **Composite** | `ConjuntoRestricciones` | `reglas/restricciones.py` | Un grupo de reglas se valida igual que una sola regla (reglas académicas + restricciones de carrera). |
+| Comportamiento | **State** | `EstadoHorario` y sus 4 estados | `modelos/estados.py` | Cada estado decide si el horario se puede editar, enviar, aprobar o rechazar. |
+| Comportamiento | **Observer** | `Notificador`, `Observador`, `Bitacora`, `CentroNotificaciones` | `servicios/eventos.py`, `servicios/observadores.py` | Cada acción sobre un horario queda en la bitácora y notifica a los usuarios interesados sin que el gestor los conozca. |
+| Comportamiento | **Strategy** | `EstrategiaDistribucion` y 3 estrategias | `reglas/estrategias.py` | El usuario elige cómo repartir las clases (equilibrada, compacta o en las mañanas) sin cambiar el generador. |
+| Comportamiento | **Template Method** | `Exportador.exportar()`; `PresentadorCrud` | `servicios/exportacion.py`, `presentadores/gestion.py` | El algoritmo general es fijo y cada hija completa sus pasos (formato del archivo; datos de cada pestaña). |
+| Comportamiento | **Command** | `Comando`, `ComandoModificarSesion`, `HistorialComandos` | `servicios/comandos.py` | Cada modificación manual es un objeto que se puede deshacer. |
 
-El selector **"Ver horario de:"** permite ver el horario por:
+**Singleton no se usa a propósito:** obliga a acceder a una instancia global y choca con la inyección de
+dependencias (las pruebas no podrían reemplazarla). En su lugar, `main.py` crea **una sola instancia** de
+cada servicio y la pasa a quien la necesita.
 
-- Paralelo A, Paralelo B o ambos.
-- Cada **docente**: sus horas no disponibles aparecen en gris.
-- Cada **aula o laboratorio**.
-- Cada **materia**.
-
-Esto cubre la sección *Consulta de horarios* del documento del proyecto. Cada vista es solo un
-filtro sobre las sesiones del horario:
+Ejemplo de **State**: el horario no pregunta en qué estado está; le pide al estado la transición.
 
 ```python
-self.vistas[f"Docente · {docente.nombre}"] = (
-    lambda s, d=docente: s.docente is d, "docente", docente.esta_disponible)
+class EstadoPendiente(EstadoHorario):
+    permite_edicion = True
+    permite_revision = True
+
+    def aprobar(self, horario):
+        return EstadoAprobado()
+
+    def rechazar(self, horario):
+        return EstadoRechazado()
+
+# Horario
+def aprobar(self, revisor, observacion=""):
+    self.__estado = self.__estado.aprobar(self)      # un borrador lanza TransicionInvalida
 ```
 
-### 12.3 La interfaz no contiene lógica de horarios
+Ejemplo de **Proxy** y **Facade** juntos: la fachada ofrece una operación simple y el proxy protege el
+acceso.
 
-El panel solo llama `gestor.generar()`, `gestor.aprobar()`, `gestor.rechazar()` y
-`gestor.conflictos()`. No sabe cómo funciona el algoritmo ni cómo se guardan los datos
-(**abstracción**).
-
----
-
-## 13. Flujo completo de uso
-
-```
- ADMINISTRADOR                   SISTEMA                              DIRECTOR DE CARRERA
- ─────────────                   ───────                              ───────────────────
- Inicia sesión ──────────▶ ServicioAutenticacion verifica el hash
- "Generar todos" ────────▶ GestorHorarios.generar()
-                             ├─ Usuario.puede_generar()  ✓
-                             ├─ GeneradorHorarios.generar_propuesta()
-                             │     └─ backtracking + Restriccion.validar()
-                             └─ Repositorio.guardar()  → estado PENDIENTE
-                                                                      Inicia sesión
-                           Panel muestra solo SU facultad ◀────────── (puede_ver)
-                           ValidadorHorarios: ✓ Sin conflictos
-                                                                      "Aprobar" + contraseña
-                           confirmar_identidad() ✓ ◀──────────────────
-                           GestorHorarios.aprobar()
-                             ├─ ¿conflictos graves?  no
-                             ├─ Horario.aprobar() → Usuario.puede_aprobar() ✓
-                             └─ Repositorio.guardar() → estado APROBADO
- USUARIO DE CONSULTA
- Inicia sesión ──────────▶ puede_consultar(): solo ve los horarios APROBADOS
+```python
+class ProxyGestorHorarios(ServicioHorarios):
+    def aprobar(self, usuario, horario, observacion=""):
+        self._exigir(usuario.puede_aprobar(horario),
+                     f"{usuario.nombre} no puede aprobar el horario de {horario.carrera.nombre}")
+        self.__servicio.aprobar(usuario, horario, observacion)
 ```
 
----
+## 8. Inyección de dependencias
 
-## 14. Pruebas automáticas
+`main.py` es la raíz de composición: elige los repositorios (SQLite para la aplicación, memoria para las
+pruebas), crea las reglas, el generador, el validador, el gestor, los observadores y la fachada, y los conecta.
 
-📄 [pruebas/test_academa.py](pruebas/test_academa.py). Hay 22 pruebas y todas pasan.
-
-```bash
-python -m unittest discover -s pruebas -t .
-```
-
-| Grupo | Qué verifica |
+| Tipo | Ejemplo |
 |---|---|
-| Diseño | Las clases abstractas no se pueden instanciar; `Laboratorio` hereda de `Aula` y redefine sus requisitos; `Horario` es una `Collection`; `Materia` valida sus datos |
-| Datos | Hay 3 facultades con laboratorios; cada carrera tiene Materia 1 a 5; solo existen los paralelos A y B (crear "C" da error) |
-| Generación | Se ubican todas las sesiones sin conflictos; las prácticas van en el laboratorio correcto y la teoría en aula; se respeta la disponibilidad; un docente por materia y paralelo; regenerar da otra propuesta válida; el validador detecta un cruce provocado a propósito |
-| Usuarios | Login correcto e incorrecto; la contraseña no se guarda en texto plano; cambio de contraseña; el director solo ve su facultad; solo el administrador genera |
-| Aprobación | Flujo completo (el administrador no puede aprobar, tampoco un director de otra facultad); el rechazo exige motivo; no se aprueba un horario con conflictos; el JSON conserva el estado aprobado |
+| Por constructor | `GestorHorarios(catalogo, generador, validador, repositorio)`, `ServicioCatalogo(..., fabrica_espacios=obtener_fabrica)`, `PresentadorPanel(vista, fachada, navegador)` |
+| Por propiedad | `generador.estrategia = DistribucionCompacta()` (el *setter* valida el tipo) |
+| Por método | `generador.generar_propuesta(carrera, ..., estrategia=...)`: la estrategia elegida en el diálogo se pasa en cada llamada |
 
-Gracias a la inyección de dependencias, las pruebas usan un repositorio en memoria y **no
-modifican** el archivo `datos/horarios.json` de la aplicación.
+```python
+def construir_aplicacion(repos: Repositorios) -> FachadaAcadema:
+    ...
+    gestor = GestorHorarios(catalogo, GeneradorHorarios(catalogo, reglas, DistribucionEquilibrada()), validador,
+                            horarios)
+    gestor.suscribir(bitacora)
+    gestor.suscribir(notificaciones)
+    ...
+    return FachadaAcadema(catalogo, ServicioAutenticacion(usuarios), ProxyGestorHorarios(gestor), ...)
+```
 
----
+## 9. Funcionamiento del sistema
 
-## 15. Limitaciones y siguientes pasos
+### 9.1 Roles y permisos
 
-**Limitaciones de este avance:**
+| Acción | Administrador | Director (su facultad) | Docente (su facultad) | Estudiante |
+|---|---|---|---|---|
+| Gestionar catálogo y usuarios | ✓ | | | |
+| Generar, regenerar, descartar | ✓ | | | |
+| Modificar a mano | En edición o rechazado | Mientras está pendiente | | |
+| Enviar a aprobación, nueva versión | ✓ | | | |
+| Aprobar o rechazar | | ✓ con contraseña | | |
+| Ver horarios | Todos | Todos menos los que están en edición | Aprobados | Aprobados |
+| Exportar | Aprobados | Aprobados | Aprobados | Aprobados |
+| Recibe notificación de | Aprobado / rechazado | Enviado a aprobación | Aprobado | — |
 
-- Las materias son genéricas (Materia 1 a 5) y solo hay un nivel por carrera.
-- Los datos (facultades, docentes, aulas) se definen en `datos/semilla.py`, no desde la interfaz.
-- Las tutorías del diagrama todavía no están implementadas.
-- No se pueden mover sesiones a mano; para cambiar un horario se regenera.
-- Los usuarios viven en memoria: un cambio de contraseña se pierde al cerrar el programa.
+Los permisos son métodos polimórficos de cada clase de usuario; el `ProxyGestorHorarios` los hace cumplir y
+el presentador los usa para mostrar u ocultar botones.
 
-**Siguientes pasos propuestos:**
+### 9.2 Estados del horario
 
-1. Cargar las materias reales y más niveles por carrera.
-2. Pantallas para registrar materias, docentes, aulas y disponibilidad.
-3. Tutorías como una nueva restricción (una hija más de `Restriccion`).
-4. Edición manual de sesiones con revalidación automática (el `ValidadorHorarios` ya está listo).
-5. Base de datos (por ejemplo SQLite) como un nuevo `RepositorioHorarios`, sin cambiar el resto.
-6. Exportar los horarios aprobados a PDF o Excel.
+```mermaid
+stateDiagram-v2
+    [*] --> Borrador: generar
+    Borrador --> Borrador: modificar
+    Borrador --> Pendiente: enviar (sin conflictos)
+    Pendiente --> Pendiente: el director modifica
+    Pendiente --> Aprobado: aprobar (sin conflictos)
+    Pendiente --> Rechazado: rechazar (con motivo)
+    Rechazado --> Borrador: modificar
+    Rechazado --> Pendiente: enviar
+    Aprobado --> Borrador: crear nueva versión (copia)
+```
 
-Los pasos 3 y 5 muestran el beneficio del diseño: **se agregan como clases nuevas, sin modificar
-el código que ya funciona.**
+Regenerar o descartar es posible en cualquier estado; regenerar crea una nueva versión en edición.
+
+### 9.3 Generador automático
+
+`GeneradorHorarios.generar_propuesta()` (`servicios/generador.py`):
+
+1. **Requerimientos:** por cada paralelo y cada materia de su nivel, una sesión por cada sesión semanal. La
+   materia teórico-práctica tiene una sesión en laboratorio. Se ordenan de la más difícil (laboratorio,
+   pocos docentes habilitados) a la más fácil.
+2. **Verificación de recursos:** si una materia no tiene docente habilitado o no hay espacio con capacidad,
+   se informa antes de buscar.
+3. **Búsqueda con retroceso (*backtracking*):** para cada requerimiento se prueban candidatas (franja,
+   docente, espacio). Una candidata se acepta solo si cumple **todas las reglas obligatorias** (incluidas
+   las sesiones ya aprobadas de otras carreras). Si un requerimiento no tiene salida, se deshace la
+   decisión anterior y se prueba la siguiente.
+4. **Mismo docente por materia y paralelo**, y antes de asignar un docente nuevo se comprueba que le alcance
+   la carga horaria para todas las sesiones de esa materia.
+5. **Preferencias:** las candidatas se ordenan primero por las reglas deseables (no repetir la materia el
+   mismo día) y luego por la estrategia elegida.
+6. Regenerar usa una semilla aleatoria para obtener una propuesta distinta.
+
+Con los datos de ejemplo, cada carrera genera sus 22 sesiones sin conflictos con cualquiera de las tres
+estrategias.
+
+### 9.4 Validación y conflictos
+
+`ValidadorHorarios.detectar_conflictos()` pasa cada sesión por todas las reglas activas y además revisa que
+el plan de estudios esté completo.
+
+| Conflicto del documento ACADEMA2 | Regla que lo detecta |
+|---|---|
+| Docente asignado a dos actividades simultáneas | `RestriccionCompatibilidadGrupos` |
+| Aula asignada a dos grupos en el mismo período | `RestriccionCompatibilidadGrupos` |
+| Grupo con dos asignaturas simultáneas | `RestriccionCompatibilidadGrupos` |
+| Tutoría coincidiendo con una clase | `RestriccionActividadesDocente` (polimorfismo de `Tutoria`) |
+| Docente asignado fuera de su disponibilidad | `RestriccionDisponibilidad` (también carga máxima y aula no disponible) |
+| Espacio que no cumple los requisitos | `RestriccionEspacio` (capacidad, aula o laboratorio, especialidad y facultad) |
+| Adicionales | `RestriccionDocenteHabilitado`, `RestriccionFranjaBloqueada`, `RestriccionDistribucionSemanal` (deseable) y plan de estudios |
+
+Las reglas con prioridad 1 son **obligatorias** (bloquean enviar y aprobar); las de prioridad 2 son
+**deseables** (solo avisos). Desde **Gestión → Restricciones** se activan, se cambia su prioridad y se crean
+bloqueos de franjas por carrera.
+
+### 9.5 Edición manual, deshacer y versiones
+
+- Doble clic en una clase abre el editor con las franjas, espacios y docentes válidos. Cada cambio se
+  **evalúa antes de guardar** sobre una copia de la sesión (Prototype).
+- Guardar crea un `ComandoModificarSesion` (Command) que queda en el historial de la carrera; **Deshacer
+  cambio** lo revierte.
+- Si se modifica un horario rechazado, vuelve a "En edición" (State).
+- Cuando cambian los datos (por ejemplo, una materia nueva), el validador muestra "Plan de estudios" como
+  conflicto y el administrador regenera.
+
+### 9.6 Notificaciones y bitácora
+
+`GestorHorarios` es un `Notificador`. Cada acción (generar, modificar, enviar, aprobar, rechazar, nueva
+versión, descartar) crea un `Evento`; la `Bitacora` lo guarda y el `CentroNotificaciones` lo entrega a los
+usuarios que dicen estar interesados (`usuario.interesado_en(evento)`).
+
+### 9.7 Gestión académica
+
+La ventana **Gestión académica** tiene diez pestañas. Nueve son tablas con agregar, editar y eliminar
+(Template Method en `PresentadorCrud`) y una es la grilla de disponibilidad. El servicio de catálogo impide
+borrar datos usados por un horario (un docente asignado, una jornada con clases, una carrera con horario) y
+crea los espacios con la fábrica de la facultad.
+
+### 9.8 Exportación
+
+Solo los horarios aprobados se exportan. `ExportadorCSV` usa `;` y UTF-8 con BOM para que Excel lo abra
+bien; `ExportadorHTML` genera una página imprimible.
+
+## 10. Base de datos
+
+El sistema guarda todo en **SQLite** (`datos/academa.db`), con 16 tablas: facultades, carreras, materias,
+paralelos, jornadas, espacios, docentes, docente_materias, no_disponibilidad, actividades, restricciones,
+usuarios, horarios, sesiones, bitácora y notificaciones.
+
+- `BaseDatosSQLite` es un **gestor de contexto**: todo lo que se hace dentro de `with bd as cursor:` es una
+  sola transacción (se confirma al salir o se revierte si hay un error).
+- Cada repositorio SQLite hereda del de memoria (Liskov), así que la lógica de búsqueda es la misma y solo
+  se agrega la escritura en la base de datos.
+- Las consultas usan parámetros (`?`), nunca texto concatenado con datos del usuario.
+
+**Sobre PostgreSQL:** no estaba instalado en el equipo de desarrollo, y SQLite viene con Python, así que
+cualquiera puede ejecutar el proyecto con `python main.py` sin instalar ni configurar un servidor. Gracias
+a la inversión de dependencias, usar PostgreSQL solo requiere escribir repositorios que implementen las
+mismas interfaces (por ejemplo `RepositorioHorariosPostgreSQL`) y cambiar la función que los crea en
+`main.py`; ninguna otra clase cambia.
+
+## 11. Pruebas automáticas
+
+67 pruebas con `unittest` (`python -m unittest discover -s pruebas -t .`):
+
+| Archivo | Qué comprueba |
+|---|---|
+| `test_modelos.py` | Clases abstractas, id de solo lectura, *setters* que validan, contraseñas con hash, composición, franjas, transiciones de estado, herencia y `super()`, polimorfismo de `Consultable`, sobrecarga de `sesiones_de` y de operadores, Prototype y permisos de cada rol |
+| `test_patrones.py` | Factory Method, Abstract Factory, Builder, Facade, Proxy, Adapter, Template Method, Composite, Observer, Strategy (las 3 estrategias en las 3 carreras sin conflictos), inyección por propiedad y Command |
+| `test_servicios.py` | Generación de todas las carreras, respeto de disponibilidad, tutorías, laboratorios y bloqueos; los 6 conflictos del documento; validación antes de enviar; flujo completo por roles con notificaciones; exportación; regeneración tras cambios; reglas de gestión y de usuarios |
+| `test_sqlite.py` | Guardar en SQLite, volver a abrir y recuperar horario, estado, disponibilidad, actividades, restricciones, notificaciones, bitácora y usuarios |
+| `test_presentadores.py` | Presentadores con vistas falsas: login, botones por rol y estado, aprobación con contraseña, vista inicial del docente, editor de sesiones, CRUD, disponibilidad; y que las vistas no importen el modelo |
+
+## 12. Cumplimiento de la rúbrica
+
+| Criterio | Dónde se demuestra |
+|---|---|
+| **1. Fundamentos de POO:** abstracción y diagrama; clases, objetos y relaciones; encapsulamiento, propiedades, constructores, métodos y sobrecarga | Secciones 3 y 4; `modelos/`; diagrama en `docs/` |
+| **2. Herencia y polimorfismo con clases abstractas e interfaces** | Sección 5; jerarquías de `Usuario`, `Aula`, `ActividadDocente`, `EstadoHorario`, `Restriccion`; interfaces de repositorio, servicio y vista |
+| **3. SOLID y patrones (al menos uno de cada tipo)** | Secciones 6 a 8: 13 patrones (4 creacionales, 4 estructurales, 5 de comportamiento), los 5 principios y los 3 tipos de inyección |
+| **4. Sistema funcional según ACADEMA2** | Sección 9, tabla de funcionalidades del README y las 67 pruebas |
+
+## 13. Limitaciones y mejoras posibles
+
+- Un horario por carrera y periodo; no se manejan varios periodos académicos a la vez.
+- Las notificaciones son internas (no se envían correos).
+- Para muchas carreras grandes, el *backtracking* podría tardar; se podría combinar con heurísticas más
+  avanzadas o con un solucionador de restricciones.
+- La base de datos es local; para varios usuarios a la vez convendría PostgreSQL con los repositorios
+  correspondientes, como se explica en la sección 10.
