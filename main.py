@@ -63,6 +63,8 @@ def construir_aplicacion(repos: Repositorios) -> FachadaAcadema:
         catalogo = crear_catalogo_demo()
         repos.catalogo.guardar(catalogo)
 
+    # Los creadores de directores y docentes usan el catálogo para recuperar
+    # las referencias académicas al reconstruir usuarios guardados.
     creadores = RegistroCreadores([CreadorAdministrador(), CreadorDirector(catalogo), CreadorDocente(catalogo),
                                    CreadorConsulta()])
     usuarios = repos.crear_usuarios(creadores)
