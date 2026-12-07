@@ -98,6 +98,7 @@ class GeneradorHorarios:
         ]
         docentes = self.catalogo.docentes_de(carrera.facultad)
 
+        # Se asignan primero las sesiones que requieren un espacio especializado.
         def dificultad(r: RequerimientoSesion):
             habilitados = sum(d.puede_dictar(r.materia) for d in docentes)
             return (r.especialidad is None, habilitados, r.materia.id, r.curso.nombre, r.numero)
