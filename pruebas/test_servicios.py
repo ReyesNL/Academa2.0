@@ -174,17 +174,20 @@ class PruebasFlujoAprobacion(PruebaAcadema):
             archivo = self.fachada.exportar(horario, Path(carpeta) / "q.html")
             self.assertTrue(archivo.exists())
 
-    def test_consultas_por_entidad(self):
-        horario = self.aprobar("SOF")
-        self.entrar("consulta")
-        visible = self.fachada.horario_de(self.carrera("SOF"))
-        total = 0
-        for curso in visible.carrera.paralelos:
-            total += len(curso.consultar_horario(visible))
-        self.assertEqual(total, len(horario))
-        for materia in visible.carrera.materias:
-            self.assertEqual(len(materia.consultar_horario(visible)), materia.sesiones_semanales * 2)
+    def test_consulta_solo_ve_el_horario_despues_de_aprobar(self):
+        horario = self.generar("SOF")
+        self.fachada.enviar_a_revision(horario)
+        self.assertEqual(horario.estado, EstadoPendiente())
 
+        usuario = self.entrar("consulta")
+        self.assertFalse(usuario.puede_consultar(horario))
+
+        self.entrar("director.fci")
+        self.fachada.aprobar(horario, "Revisado", CLAVES["director.fci"])
+        self.assertEqual(horario.estado, EstadoAprobado())
+
+        usuario = self.entrar("consulta")
+        self.assertTrue(usuario.puede_consultar(horario))
 
 class PruebasGestion(PruebaAcadema):
     def test_no_se_elimina_lo_que_usa_un_horario(self):
