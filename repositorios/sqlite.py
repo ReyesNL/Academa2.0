@@ -71,7 +71,7 @@ def _texto(fecha: datetime | None) -> str | None:
 def _fecha(texto: str | None) -> datetime | None:
     return datetime.fromisoformat(texto) if texto else None
 
-
+# SQLite requiere activar la comprobación de claves foráneas por conexión.
 class BaseDatosSQLite:
     def __init__(self, ruta: str | Path):
         self.ruta = str(ruta)
