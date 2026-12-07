@@ -1,0 +1,7 @@
+Subject (Sujeto): Sistema de calificaciones.
+Observers (Observadores): Estudiantes inscritos en la asignatura.
+Evento: El profesor registra o modifica una calificación.
+Notificación: Todos los estudiantes interesados reciben una actualización automáticamente.
+¿Qué ventaja ofrece?
+Permite que el sistema notifique automáticamente a varios estudiantes sin que el profesor tenga que comunicarse individualmente con cada uno.
+Otro posible uso futuro: notificar a los estudiantes cuando se publique una nueva tarea, cambie el horario de clases o se reprograme un examen.
