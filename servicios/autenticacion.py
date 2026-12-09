@@ -8,6 +8,7 @@ class CredencialesInvalidas(Exception):
     pass
 
 
+# Guarda el usuario que inició sesión para que el resto del sistema lo consulte
 class ServicioAutenticacion:
     def __init__(self, usuarios: RepositorioUsuarios):
         self._usuarios = usuarios
