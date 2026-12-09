@@ -19,6 +19,7 @@ class TipoActividad(Enum):
     GESTION = "Gestión"
 
 
+# Clase abstracta: tutorías y actividades institucionales heredan de aquí
 class ActividadDocente(Entidad):
     def __init__(self, id: str, docente: Docente, franja: FranjaHoraria, descripcion: str = ""):
         super().__init__(id, descripcion.strip() or self.tipo.value)
