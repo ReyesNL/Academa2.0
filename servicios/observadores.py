@@ -6,6 +6,7 @@ from repositorios.interfaces import RepositorioEventos, RepositorioNotificacione
 from servicios.eventos import Evento, Observador
 
 
+# Observador concreto: guarda cada evento en el historial
 class Bitacora(Observador):
     def __init__(self, repositorio: RepositorioEventos):
         self.repositorio = repositorio
