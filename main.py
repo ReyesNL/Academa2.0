@@ -50,6 +50,7 @@ def repositorios_sqlite(ruta: str | Path = RUTA_BD) -> Repositorios:
                         lambda catalogo: RepositorioHorariosSQLite(bd, catalogo))
 
 
+# Repositorios en memoria: los usan las pruebas para no tocar la base de datos
 def repositorios_memoria() -> Repositorios:
     return Repositorios(RepositorioCatalogoMemoria(), RepositorioRestriccionesMemoria(), RepositorioEventosMemoria(),
                         RepositorioNotificacionesMemoria(), lambda _creadores: RepositorioUsuariosMemoria(),
