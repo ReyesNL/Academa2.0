@@ -336,3 +336,15 @@ memoria sin modificar el gestor."*
 | **D** Inversión de Dependencias | `GestorHorarios` crea `RepoJSON()` y `Generador()` en su `__init__` | `main.py` le pasa todo al `GestorHorarios` por el constructor |
 
 **Truco para memorizar el orden:** **S**olo **O**rganiza **L**as **I**deas **D**ivididas.
+
+## Comprobar la sustitución de repositorios
+
+```powershell
+python -m unittest pruebas.test_sqlite -v
+```
+
+Las pruebas de servicios suelen trabajar con repositorios en memoria. Esta suite
+crea una base SQLite temporal y construye la aplicación con los repositorios
+persistentes. El caso de reapertura verifica que el horario conserva su aprobación
+y que se recuperan las sesiones y los datos asociados. Ambas configuraciones
+construyen la aplicación mediante la misma función de composición.
