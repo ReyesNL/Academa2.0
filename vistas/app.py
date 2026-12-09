@@ -30,6 +30,7 @@ class VentanaPrincipal(tk.Tk, Navegador):
         self._pantalla: tk.Widget | None = None
         self.mostrar_login()
 
+    # Se destruye la pantalla actual y se muestra la nueva en la misma ventana
     def _cambiar_pantalla(self, crear: Callable[[], tk.Widget]) -> None:
         if self._pantalla is not None:
             self._pantalla.destroy()
