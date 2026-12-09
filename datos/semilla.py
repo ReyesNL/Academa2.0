@@ -26,6 +26,7 @@ def crear_restricciones_por_defecto(catalogo: CatalogoAcademico) -> list[Restric
     ]
 
 
+# Un usuario de prueba por cada rol del sistema
 def crear_usuarios_demo(usuarios: ServicioUsuarios) -> None:
     registrar = usuarios.registrar
     registrar("Administrador", "Administrador del sistema", "admin", "admin@academa.edu.ec", "admin123")
