@@ -16,6 +16,7 @@ CLAVES = {
 }
 
 
+# Clase base: cada prueba arranca con datos en memoria y el admin conectado
 class PruebaAcadema(unittest.TestCase):
     def setUp(self):
         self.fachada = construir_aplicacion(repositorios_memoria())
