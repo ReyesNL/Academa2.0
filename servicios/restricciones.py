@@ -29,6 +29,7 @@ class ServicioRestricciones:
         restriccion.prioridad = 2 if restriccion.es_obligatoria else 1
         self._guardar()
 
+    # Los bloqueos nuevos van al grupo de restricciones de carrera
     def agregar_bloqueo(self, carrera: Carrera, franjas: Iterable[FranjaHoraria], motivo: str,
                         prioridad: int = 1) -> RestriccionFranjaBloqueada:
         bloqueo = RestriccionFranjaBloqueada(self.reglas.siguiente_id(), carrera.id, [f.id for f in franjas], motivo,
