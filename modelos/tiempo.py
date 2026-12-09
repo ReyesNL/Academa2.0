@@ -24,6 +24,7 @@ class Dia(Enum):
         return self.name[:3]
 
 
+# Inmutable (frozen) y ordenable por día y hora gracias a __lt__
 @total_ordering
 @dataclass(frozen=True)
 class FranjaHoraria:
