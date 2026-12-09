@@ -48,6 +48,7 @@ class Entidad(ABC):
         return f"{type(self).__name__}(id={self.id!r}, nombre={self.nombre!r})"
 
 
+# Interfaz: docentes, aulas, materias y paralelos se pueden consultar en un horario
 class Consultable(ABC):
     @abstractmethod
     def participa_en(self, sesion: SesionClase) -> bool: ...
