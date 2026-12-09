@@ -78,5 +78,6 @@ class FabricaGenerica(FabricaEspacios):
 FABRICAS = {"FCI": FabricaInformatica, "FCM": FabricaMedicina, "FCQ": FabricaQuimica}
 
 
+# Si la facultad no tiene fábrica propia se usa la genérica
 def obtener_fabrica(facultad: Facultad) -> FabricaEspacios:
     return FABRICAS.get(facultad.id, FabricaGenerica)(facultad)
