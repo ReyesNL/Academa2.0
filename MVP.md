@@ -189,3 +189,14 @@ Con MVP se crea una vista web nueva y se reutiliza el presentador. Si se usara u
 - **MVC:** simple, pero en Tkinter vista y controlador se mezclan → **no**.
 - **MVP:** lógica en un presentador que se puede probar y encaja con Tkinter → **sí**.
 - **MVVM:** necesita enlace de datos, que Tkinter no tiene → **no** (sí en la web).
+
+## Prueba del flujo MVP para la exposición
+
+```powershell
+python -m unittest pruebas.test_presentadores.PruebasPresentadores.test_editar_sesion_evalua_antes_de_guardar -v
+```
+
+Durante la demostración, abre una sesión del horario en edición y cambia su franja.
+El diálogo presenta la evaluación de las reglas antes de confirmar el cambio.
+La prueba automatizada reproduce la interacción mediante una vista de prueba.
+Puedes mostrar el resultado en la terminal y luego repetir la interacción en Tkinter.
