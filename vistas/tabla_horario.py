@@ -27,6 +27,7 @@ class TablaHorario(tk.Frame):
 
         fila_grid, fin_anterior = 1, None
         for fila, (inicio, fin) in enumerate(datos.filas):
+            # Si hay un hueco entre franjas se dibuja una fila de receso
             if fin_anterior and inicio != fin_anterior:
                 tk.Label(self, text=f"{fin_anterior} - {inicio}  ·  Receso", bg=COLORES["receso"],
                          fg=COLORES["texto_suave"], font=(FUENTE, 8)
