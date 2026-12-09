@@ -54,5 +54,6 @@ ESTRATEGIAS: tuple[EstrategiaDistribucion, ...] = (DistribucionEquilibrada(), Di
                                                    DistribucionMatutina())
 
 
+# Si no se encuentra el nombre se usa la distribución equilibrada
 def buscar_estrategia(nombre: str | None) -> EstrategiaDistribucion:
     return next((e for e in ESTRATEGIAS if e.nombre == nombre), ESTRATEGIAS[0])
