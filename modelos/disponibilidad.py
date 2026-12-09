@@ -7,6 +7,7 @@ from modelos.tiempo import FranjaHoraria
 
 class Disponibilidad:
     def __init__(self, franjas_bloqueadas: Iterable[str] = ()):
+        # Solo se guardan las franjas bloqueadas; el resto se considera libre
         self.__bloqueadas: set[str] = set(franjas_bloqueadas)
 
     def registrar(self, franja: FranjaHoraria, disponible: bool) -> None:
