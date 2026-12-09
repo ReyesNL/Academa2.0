@@ -91,5 +91,6 @@ class CatalogoAcademico:
         return _buscar(self.actividades, id)
 
 
+# Búsqueda por id que reutilizan todas las consultas del catálogo
 def _buscar(coleccion, id):
     return next((x for x in coleccion if x.id == id), None)
