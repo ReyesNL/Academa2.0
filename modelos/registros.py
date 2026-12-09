@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 
+# Cada registro guarda quién hizo qué y cuándo
 @dataclass
 class RegistroBitacora:
     fecha: datetime
