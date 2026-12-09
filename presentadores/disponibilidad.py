@@ -53,6 +53,7 @@ class PresentadorDisponibilidad:
                    "conflicto hasta regenerarlos.")
         self.vista.mostrar_grilla([d.value for d in dias], horas, celdas, resumen if recurso is not None else "")
 
+    # Un clic en la grilla cambia la franja entre disponible y bloqueada
     def alternar(self, fila: int, columna: int) -> None:
         recurso = self._recursos.get(self._seleccion)
         franja = self.catalogo.franja(self._celdas.get((fila, columna), ""))
