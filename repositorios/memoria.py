@@ -5,6 +5,7 @@ from repositorios.interfaces import (PapeleraHorarios, RepositorioCatalogo, Repo
                                      RepositorioNotificaciones, RepositorioRestricciones, RepositorioUsuarios)
 
 
+# Implementaciones en memoria de las interfaces; los datos se pierden al cerrar
 class RepositorioCatalogoMemoria(RepositorioCatalogo):
     def __init__(self):
         self._catalogo = None
