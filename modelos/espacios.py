@@ -59,6 +59,7 @@ class Aula(Entidad, Consultable):
         return f"{self.tipo} · capacidad {self.capacidad} · {', '.join(self.caracteristicas) or 'sin extras'}"
 
 
+# Herencia: un laboratorio es un aula con especialidad y equipamiento
 class Laboratorio(Aula):
     def __init__(self, id: str, nombre: str, capacidad: int, facultad: Facultad,
                  especialidad: str, equipamiento: Iterable[str] = ()):
