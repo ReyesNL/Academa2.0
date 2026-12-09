@@ -184,6 +184,8 @@ class PresentadorPanel:
         horas = sorted({(f.hora_inicio, f.hora_fin) for f in franjas})
         dias = list(Dia)
         datos = DatosTabla([d.value for d in dias], horas, editable=self.usuario.puede_modificar(self.horario))
+        # El filtro de la vista selecciona las sesiones visibles antes
+        # de ubicarlas en las celdas de la tabla semanal.
         sesiones = [s for s in self.horario if filtro(s)]
         for s in sesiones:
             clave = (horas.index((s.franja.hora_inicio, s.franja.hora_fin)), dias.index(s.franja.dia))

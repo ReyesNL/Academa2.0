@@ -595,3 +595,59 @@ mismas interfaces (por ejemplo `RepositorioHorariosPostgreSQL`) y cambiar la fun
   avanzadas o con un solucionador de restricciones.
 - La base de datos es local; para varios usuarios a la vez convendría PostgreSQL con los repositorios
   correspondientes, como se explica en la sección 10.
+
+## Matriz de verificación para la defensa
+
+Esta matriz permite registrar lo observado durante un ensayo de Academa. Use una
+carrera con datos de ejemplo y anote la revisión del repositorio que está demostrando.
+
+```powershell
+git log -1 --oneline
+python -m unittest discover -s pruebas -t . -v
+```
+
+### Generación, edición y conflictos
+
+| Caso | Condición inicial | Acción | Resultado esperado |
+| --- | --- | --- | --- |
+| GE-01 | Carrera sin propuesta | Generar y seleccionar Equilibrada | Aparece un horario editable |
+| GE-02 | Horario generado | Consultar los paralelos por separado | Cada vista muestra las sesiones que le corresponden |
+| GE-03 | Dos grupos con clases en franjas distintas | Proponer la misma aula en la misma franja | Verificación informa doble ocupación |
+| GE-04 | Un docente dicta dos clases | Mover una a la franja de la otra | Verificación informa simultaneidad |
+| GE-05 | Propuesta con un conflicto obligatorio guardado | Intentar enviar a aprobación | El sistema impide enviar hasta corregirlo |
+| GE-06 | Cambio guardado y reversible | Pulsar Deshacer cambio | La sesión recupera sus datos previos |
+
+### Aprobación, consulta y persistencia
+
+| Caso | Condición inicial | Acción | Resultado esperado |
+| --- | --- | --- | --- |
+| AP-01 | Propuesta válida en edición | Enviar como administrador | La propuesta queda pendiente |
+| AP-02 | Propuesta pendiente de Ingeniería en Software | Revisar como director de la facultad | Se muestran las acciones de revisión |
+| AP-03 | Propuesta pendiente | Consultar con el perfil de consulta | La propuesta pendiente permanece fuera de la vista |
+| AP-04 | Propuesta pendiente | Aprobar y confirmar como director | La propuesta cambia al estado aprobado |
+| AP-05 | Horario aprobado | Consultar y exportar a HTML | El archivo se puede abrir y contiene el horario |
+| AP-06 | Horario aprobado registrado | Cerrar la aplicación y abrirla de nuevo | Se recupera la aprobación y la sesión seleccionada |
+
+### Qué anotar en cada ensayo
+
+- Identificador del caso y revisión que se usó.
+- Carrera, paralelo y usuario de prueba.
+- Datos concretos de la sesión antes de la acción.
+- Resultado observado e indicador o mensaje que apareció.
+- Nombre de la captura o archivo exportado, si corresponde.
+- Incidencia pendiente si lo observado difiere del resultado esperado.
+
+### Ejemplo de registro durante la demostración
+
+| Campo | Valor que se completa en vivo |
+| --- | --- |
+| Caso elegido | GE-03 |
+| Sesión que se edita | Materia y paralelo del horario generado |
+| Franja de destino | Día y hora de la sesión que ocupa el aula |
+| Espacio de destino | Aula que coincide con la segunda sesión |
+| Resultado observado | Texto del aviso mostrado en Verificación |
+| Cierre | Cancelación de la edición o reversión del movimiento |
+
+Para comprobar la persistencia, compare la misma sesión antes y después de reabrir.
+Si el objetivo es mostrar control por roles, capture la consulta pendiente y la consulta
+aprobada con la misma carrera. Registre como resultado únicamente lo observado en el ensayo.

@@ -189,3 +189,73 @@ Con MVP se crea una vista web nueva y se reutiliza el presentador. Si se usara u
 - **MVC:** simple, pero en Tkinter vista y controlador se mezclan → **no**.
 - **MVP:** lógica en un presentador que se puede probar y encaja con Tkinter → **sí**.
 - **MVVM:** necesita enlace de datos, que Tkinter no tiene → **no** (sí en la web).
+
+## Prueba del flujo MVP para la exposición
+
+```powershell
+python -m unittest pruebas.test_presentadores.PruebasPresentadores.test_editar_sesion_evalua_antes_de_guardar -v
+```
+
+Durante la demostración, abre una sesión del horario en edición y cambia su franja.
+El diálogo presenta la evaluación de las reglas antes de confirmar el cambio.
+La prueba automatizada reproduce la interacción mediante una vista de prueba.
+Puedes mostrar el resultado en la terminal y luego repetir la interacción en Tkinter.
+
+## Recorrido de una edición de horario
+
+El caso parte del doble clic en una sesión del horario. Participan la tabla Tkinter,
+el presentador del panel, la fachada y los servicios de horarios. La siguiente
+secuencia sirve para recorrer el código mientras se realiza la demostración.
+
+| Paso | Clase o módulo | Responsabilidad |
+| --- | --- | --- |
+| 1 | `vistas/tabla_horario.py` | Recibir la interacción sobre la tabla |
+| 2 | `presentadores/panel.py` | Preparar los datos de edición para la sesión seleccionada |
+| 3 | `vistas/dialogos.py` | Mostrar las opciones y recoger los valores seleccionados |
+| 4 | `servicios/fachada.py` | Canalizar la evaluación y la solicitud de modificación |
+| 5 | `servicios/gestor_horarios.py` | Coordinar el cambio dentro del flujo de horarios |
+| 6 | `reglas/restricciones.py` | Aplicar reglas de disponibilidad, espacio y simultaneidad |
+
+### Abrir el diálogo
+
+El presentador recibe la sesión seleccionada y pide sus opciones de edición.
+Los datos que entrega a la vista incluyen el título, las alternativas de franja,
+espacio y docente, y los valores actuales. El diálogo conserva la relación entre
+las etiquetas legibles del selector y los identificadores usados por la aplicación.
+
+### Evaluar una combinación
+
+Al cambiar un selector, el diálogo lee los tres valores y llama a la función de
+evaluación que recibió del presentador. La respuesta incluye los problemas y si
+corresponden a reglas obligatorias. La vista transforma esos datos en avisos
+visuales bajo Verificación.
+
+### Solicitar el guardado
+
+Guardar cambio es una acción posterior a la evaluación. Si hay reglas obligatorias
+incumplidas, el diálogo pide confirmación. Si el administrador acepta, el horario
+puede conservar el cambio para seguir editándolo, pero el flujo de envío exige
+corregir los conflictos obligatorios. Este paso permite mostrar la diferencia
+entre editar una propuesta y validar que está lista para revisión.
+
+### Puntos para poner un breakpoint
+
+| Punto | Qué mirar en el depurador |
+| --- | --- |
+| `DialogoEdicionSesion._valores` | Identificadores de franja, espacio y docente |
+| `DialogoEdicionSesion._evaluar` | Problemas que devuelve la evaluación |
+| `PresentadorPanel._mostrar_carrera` | Estado del horario y permiso de consulta |
+| `DialogoEdicionSesion._guardar` | Confirmación cuando hay un problema obligatorio |
+
+Cambie solamente la franja en una primera pasada. En otra, cambie también el aula
+para observar cómo se agregan problemas a la evaluación. Al salir del depurador,
+cierre el diálogo si quiere conservar la propuesta original.
+
+### Prueba que acompaña este recorrido
+
+```powershell
+python -m unittest pruebas.test_presentadores.PruebasPresentadores.test_editar_sesion_evalua_antes_de_guardar -v
+```
+
+La prueba usa una vista de prueba para observar el intercambio con el presentador.
+La demostración visual permite comprobar además cómo aparecen los avisos en Tkinter.

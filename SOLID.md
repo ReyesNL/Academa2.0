@@ -336,3 +336,77 @@ memoria sin modificar el gestor."*
 | **D** Inversión de Dependencias | `GestorHorarios` crea `RepoJSON()` y `Generador()` en su `__init__` | `main.py` le pasa todo al `GestorHorarios` por el constructor |
 
 **Truco para memorizar el orden:** **S**olo **O**rganiza **L**as **I**deas **D**ivididas.
+
+## Comprobar la sustitución de repositorios
+
+```powershell
+python -m unittest pruebas.test_sqlite -v
+```
+
+Las pruebas de servicios suelen trabajar con repositorios en memoria. Esta suite
+crea una base SQLite temporal y construye la aplicación con los repositorios
+persistentes. El caso de reapertura verifica que el horario conserva su aprobación
+y que se recuperan las sesiones y los datos asociados. Ambas configuraciones
+construyen la aplicación mediante la misma función de composición.
+
+## Evidencias para explicar SOLID
+
+Durante la defensa, elija un punto de entrada y siga sus dependencias. La generación,
+la edición y la exportación son ejemplos porque cada recorrido pasa por varias clases
+con responsabilidades observables.
+
+### Responsabilidad única en una edición
+
+La tabla presenta el horario y recibe interacciones. El presentador prepara los datos
+para el diálogo. El servicio coordina la modificación y el validador aplica las reglas
+académicas. Si cambia el texto o el color de una alerta, busque en la vista. Si cambia
+qué constituye un conflicto, busque en las reglas.
+
+### Abierto y cerrado en la distribución
+
+Las estrategias de distribución se encuentran en `reglas/estrategias.py`. Revise
+cómo el generador utiliza la estrategia seleccionada para ordenar la búsqueda. Las
+reglas obligatorias siguen aplicándose cuando cambia la preferencia de distribución.
+
+Un ejercicio para la exposición es generar con dos estrategias usando los mismos
+datos de prueba. Compare el resultado con el criterio de cada estrategia y valide
+ambas propuestas antes de atribuir la diferencia a la distribución.
+
+### Sustitución e inversión de dependencias en persistencia
+
+En `main.py`, siga `repositorios_memoria` y `repositorios_sqlite` hasta
+`construir_aplicacion`. Identifique qué dependencias recibe esta función y qué
+servicios se construyen después. La raíz de composición conoce las implementaciones
+concretas y el gestor trabaja con el contrato de repositorio que recibe.
+
+La prueba con SQLite abre dos veces la misma base temporal. Después de la reapertura
+compara las sesiones recuperadas y el estado de aprobación. La configuración en memoria
+sirve para comprobar reglas en ejecuciones aisladas sin preparar un archivo de datos.
+
+### Segregación de interfaces en el repositorio
+
+Revise `repositorios/interfaces.py` y ubique los contratos de catálogo, horarios,
+usuarios y notificaciones. Para explicar su separación, elija dos acciones de la
+aplicación e indique qué información necesita cada una. Consultar el horario de una
+carrera pide una operación diferente de marcar notificaciones como leídas.
+
+### Preguntas para comprobar la explicación
+
+| Pregunta | Dónde buscar |
+| --- | --- |
+| ¿Qué función selecciona las implementaciones de persistencia? | `main.py` |
+| ¿Qué clase recibe el repositorio de horarios? | `servicios/gestor_horarios.py` |
+| ¿Dónde se separan los contratos de acceso a datos? | `repositorios/interfaces.py` |
+| ¿Qué casos se pueden ejecutar sin abrir ventanas? | `pruebas/test_presentadores.py` |
+| ¿Qué verifica una segunda conexión a la misma base temporal? | `pruebas/test_sqlite.py` |
+
+### Comandos de apoyo
+
+```powershell
+python -m unittest pruebas.test_presentadores -v
+python -m unittest pruebas.test_sqlite -v
+```
+
+Al mostrar cada suite, relacione los resultados con el comportamiento comprobado.
+La primera cubre interacciones mediante vistas de prueba. La segunda incluye el
+almacenamiento y la recuperación de información desde SQLite.

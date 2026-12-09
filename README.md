@@ -129,3 +129,57 @@ Academa/
 - [MVP.md](MVP.md): por qué se eligió MVP y cómo quedó implementado.
 - [docs/Academa_Diagrama_de_Clases.drawio](docs/Academa_Diagrama_de_Clases.drawio): diagrama de clases
   completo (se abre en [diagrams.net](https://app.diagrams.net)), con una página por capa.
+
+## Demostración por roles
+
+Use los datos de ejemplo y elija Ingeniería en Software. La demostración parte de una
+propuesta nueva para que se puedan observar todos los estados. Si está trabajando sobre
+un horario que necesita conservar, utilice otra instalación de prueba.
+
+### Preparación
+
+1. Abra la aplicación desde la raíz con `python main.py`.
+2. Compruebe que puede entrar con los usuarios de administrador, director y consulta.
+3. Elija una carpeta de salida para el HTML de la demostración.
+4. Identifique los paralelos A y B en el selector de horarios.
+5. Tenga abierta la terminal donde se ejecutará la suite de pruebas.
+
+### Generación y revisión
+
+| Paso | Perfil | Acción | Qué debe verse |
+| --- | --- | --- | --- |
+| 1 | Administrador | Generar un horario con la estrategia Equilibrada | Tabla semanal en edición |
+| 2 | Administrador | Filtrar por paralelo A y luego por B | Sesiones del paralelo seleccionado |
+| 3 | Administrador | Abrir una sesión con doble clic | Selectores de día y hora, espacio y docente |
+| 4 | Administrador | Proponer un aula que ya está ocupada en esa franja | Aviso en Verificación |
+| 5 | Administrador | Cerrar el diálogo y enviar la propuesta válida | Estado pendiente |
+| 6 | Consulta | Buscar la propuesta pendiente | La propuesta aún no aparece como horario consultable |
+| 7 | Director | Abrir Ingeniería en Software y aprobar | Cambio de estado a aprobado |
+| 8 | Consulta | Abrir el horario aprobado | Tabla semanal disponible |
+| 9 | Consulta | Exportar en HTML y abrir el archivo | Horario legible fuera de la aplicación |
+
+### Preparar el conflicto
+
+En el paralelo A, seleccione una clase teórica y anote su franja y su espacio.
+En el paralelo B, elija una clase teórica en otra franja. Materia 1, Materia 2 y
+Materia 5 son opciones del conjunto de demostración. Si uno de los grupos ya tiene
+otra sesión en la franja de destino, el validador puede listar conflictos adicionales.
+
+Edite la sesión de B y copie la franja y el espacio de A. El aviso aparece al actualizar
+los selectores. Para seguir directamente con la aprobación, cierre el cuadro sin
+guardar el cambio. Si guarda la sesión con el conflicto para enseñar el bloqueo del
+envío, revierta ese movimiento antes de continuar.
+
+### Evidencia para la exposición
+
+| Evidencia | Dato que conviene destacar |
+| --- | --- |
+| Tabla recién generada | Carrera, estado y paralelo visible |
+| Diálogo de validación | Franja y aula que se intentan reutilizar |
+| Vista de director | Propuesta pendiente antes de aprobar |
+| Vista de consulta | Diferencia de visibilidad antes y después de aprobar |
+| Archivo HTML | Filas exportadas y versión del horario |
+| Aplicación reabierta | Estado y datos de una sesión elegida para comparar |
+
+Al concluir, vuelva a consultar la misma sesión después de cerrar toda la aplicación
+y abrirla de nuevo. Compare materia, día, hora y aula con los datos anotados.
