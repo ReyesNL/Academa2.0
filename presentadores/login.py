@@ -21,4 +21,5 @@ class PresentadorLogin:
             self.vista.mostrar_error(str(error))
             self.vista.limpiar_contrasena()
             return
+        # Credenciales correctas: se pasa a la pantalla del panel
         self.navegador.mostrar_panel()
