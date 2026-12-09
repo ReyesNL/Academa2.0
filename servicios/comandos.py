@@ -45,6 +45,7 @@ class ComandoModificarSesion(Comando):
                 f"{franja}, {aula.nombre}, {docente.nombre}")
 
 
+# Pila de comandos: el último cambio es el primero que se deshace
 class HistorialComandos:
     def __init__(self):
         self.__pila: list[Comando] = []
