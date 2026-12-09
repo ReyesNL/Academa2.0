@@ -20,6 +20,7 @@ class TipoEvento(Enum):
     DESCARTADO = "Propuesta descartada"
 
 
+# Evento inmutable que el gestor envía a los observadores
 @dataclass(frozen=True)
 class Evento:
     tipo: TipoEvento
