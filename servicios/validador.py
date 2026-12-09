@@ -37,6 +37,7 @@ class ValidadorHorarios:
     def evaluar_sesion(self, sesion: SesionClase, sesiones: list[SesionClase]) -> list[tuple[Restriccion, str]]:
         return [(r, problema) for r in self.reglas_activas if (problema := r.validar(sesion, sesiones))]
 
+    # Revisa que cada paralelo tenga todas las sesiones de su plan de estudios
     @staticmethod
     def _verificar_plan(horario: Horario) -> list[str]:
         problemas = []
