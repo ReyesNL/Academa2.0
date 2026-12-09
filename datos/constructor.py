@@ -124,6 +124,7 @@ class ConstructorCatalogo(ConstructorAcademico):
         for franja_id in franjas:
             aula.registrar_disponibilidad(self._catalogo.franja(franja_id), False)
 
+    # Último paso del Builder: entrega el catálogo ya armado
     def obtener_resultado(self) -> CatalogoAcademico:
         catalogo = self._catalogo
         self.reiniciar()
