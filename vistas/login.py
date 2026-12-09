@@ -32,6 +32,7 @@ class PantallaLogin(ttk.Frame, VistaLogin):
         ttk.Button(tarjeta, text="Ingresar", style="Primario.TButton", command=self._ingresar).pack(fill="x")
         ttk.Label(tarjeta, text="Usuarios de prueba: ver README.md", style="Suave.TLabel").pack(pady=(18, 0))
 
+        # Enter pasa al campo de contraseña y luego ingresa
         self.campo_usuario.bind("<Return>", lambda _e: self.campo_contrasena.focus_set())
         self.campo_contrasena.bind("<Return>", lambda _e: self._ingresar())
         self.after(50, self.campo_usuario.focus_set)
